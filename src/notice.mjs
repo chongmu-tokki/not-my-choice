@@ -142,3 +142,15 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '' } = {}) {
 <footer><dl><div><dt>기안</dt><dd>AI ${services(n.q.services)}</dd></div><div><dt>결재</dt><dd>AI ${services(n.q.services)}</dd></div><div><dt>협조</dt><dd>총무(마지못해)</dd></div></dl>
 <p>시행 회식-${esc(no || week)} · 측정 ${weekLabel(week)} · 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a></p></footer></article>`;
 }
+
+// 통지서 아래에 붙는 설명. 동네나 음식을 바꾸면 화면에서도 다시 쓴다.
+export function howHtml(region, kind = '') {
+  const top3 = candidates(region, kind).slice(0, 3);
+  if (!top3.length) return '';
+  const used = kind ? region.qs.filter((q) => q.kind === kind) : region.qs;
+  const qs = used.map((q) => `<a href="${questionUrl(q.slug)}" rel="noopener">“${esc(q.text)}”</a>`).join(', ');
+  const top = top3.map((c) => `${esc(c.name)}(${KINDS[c.q.kind]}) ${c.hits}번`).join(', ');
+  return `<p>GenRank.com은 매주 AI 서비스들에 같은 질문을 하고 답변에 나온 이름을 적어 둡니다. 여기서는 ${esc(region.name)}의 질문 ${used.length}개를 씁니다: ${qs}.</p>
+<p>${weekLabel(region.week)}까지 네 주 동안의 답변에서 이름이 가장 많이 나온 곳은 ${top}입니다. 답변마다 나오는 식당이 많이 달라서, 1등도 과반이 아닐 때가 많습니다. 맛이나 가격을 잰 순위가 아닙니다. GenRank.com이 매기는 점수 순위와도 다를 수 있습니다. 여기서는 이름이 나온 답변의 수만 셉니다.</p>
+<p>출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a>, 측정 ${weekLabel(region.week)}. 새 주의 측정이 끝나면 이 페이지도 새로 만들어집니다.</p>`;
+}

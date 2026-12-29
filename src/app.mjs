@@ -1,4 +1,4 @@
-import { chatText, decide, kindOptions, MAX_APPEAL, noticeHtml, REASONS, weekLabel, where, won } from './notice.mjs';
+import { chatText, decide, howHtml, kindOptions, MAX_APPEAL, noticeHtml, REASONS, weekLabel, where, won } from './notice.mjs';
 
 const $ = (id) => document.getElementById(id);
 const boot = JSON.parse($('state').textContent);
@@ -33,6 +33,7 @@ function draw(stamp) {
   now = decide(region, options());
   $('doc').innerHTML = noticeHtml(now, region.week);
   $('doc').className = stamp && !now.empty ? 'stamp' : '';
+  $('how').innerHTML = howHtml(region, $('k').value);
   if (!now.empty) $('map').href = `https://map.naver.com/p/search/${encodeURIComponent(`${region.name} ${now.it.name}`)}`;
   for (const b of ['copy', 'save']) $(b).disabled = now.empty;
   const closed = now.empty || now.last;

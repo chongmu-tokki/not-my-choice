@@ -1,7 +1,7 @@
 // data/ 를 읽어 dist/ 에 페이지를 만든다. 동네마다, 동네의 음식마다 주소가 하나씩 생긴다.
 import { mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { candidates, decide, esc, eun, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, services, weekLabel } from '../src/notice.mjs';
+import { decide, esc, eun, howHtml, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, services, weekLabel } from '../src/notice.mjs';
 import { SIDO } from '../src/region.mjs';
 
 const SITE = (process.env.SITE_URL || 'http://localhost:8080').replace(/\/$/, '');
@@ -56,22 +56,12 @@ function page({ path, region, kind = '', title, desc }) {
 <div class="right"><div id="doc">${noticeHtml(n, region.week)}</div>
 <div class="do"><button id="copy" type="button">단톡방에 보낼 글 복사</button><button id="save" class="plain" type="button">통지서 그림 저장</button><a id="map" class="plain" href="${mapUrl(n)}" target="_blank" rel="noopener">지도에서 찾기</a></div>
 <section class="slip" id="slip"><h2>이의 신청서</h2><p>사유를 하나 고르십시오. 받아들여지는 것은 두 번까지입니다.</p><div class="why">${Object.entries(REASONS).map(([k, v]) => `<button type="button" data-why="${k}">${v.label}</button>`).join('')}</div><output id="out" aria-live="polite"></output></section></div></div>
-<section class="how"><h2>어떻게 정했나</h2>${how(region, n, kind)}<p>먹고 나서 나눌 때는 <a href="https://claude.ai/artifact/ArnASVpQzaNGDXWjbkE2de#dinner" rel="noopener">총무토끼 회식비 정산기</a>가 한 사람 금액을 계산합니다.</p></section>
+<section class="how"><h2>어떻게 정했나</h2><div id="how">${howHtml(region, kind)}</div><p>먹고 나서 나눌 때는 <a href="https://claude.ai/artifact/ArnASVpQzaNGDXWjbkE2de#dinner" rel="noopener">총무토끼 회식비 정산기</a>가 한 사람 금액을 계산합니다.</p></section>
 ${path === '/' ? `<nav class="near"><h2>통지서가 나온 동네 ${ready.size}곳</h2><dl>${[...bySido].map(([s, rs]) => [s, links(rs)]).filter(([, l]) => l).map(([s, l]) => `<div><dt>${esc(s)}</dt><dd>${l}</dd></div>`).join('')}</dl></nav>` : `<nav class="near"><h2>다른 동네의 통지서</h2><dl>${near ? `<div><dt>${esc(region.sido)}</dt><dd>${near}</dd></div>` : ''}<div><dt>전국</dt><dd><a href="${BASE}">처음으로</a></dd></div></dl></nav>`}
 </main><div class="note" id="note" role="status"></div>
 <script type="application/json" id="state">${JSON.stringify({ base: BASE, site: SITE, kind, region }).replace(/</g, '\\u003c')}</script><script type="module" src="${BASE}app.mjs"></script></body></html>`;
 }
 const mapUrl = (n) => (n.empty ? '#' : `https://map.naver.com/p/search/${encodeURIComponent(`${n.region.name} ${n.it.name}`)}`);
-
-function how(region, n, kind) {
-  if (n.empty) return '';
-  const used = kind ? region.qs.filter((q) => q.kind === kind) : region.qs;
-  const qs = used.map((q) => `<a href="${questionUrl(q.slug)}" rel="noopener">“${esc(q.text)}”</a>`).join(', ');
-  const top = candidates(region, kind).slice(0, 3).map((c) => `${esc(c.name)}(${KINDS[c.q.kind]}) ${c.hits}번`).join(', ');
-  return `<p>GenRank.com은 매주 AI 서비스들에 같은 질문을 하고 답변에 나온 이름을 적어 둡니다. 여기서는 ${esc(region.name)}의 질문 ${used.length}개를 씁니다: ${qs}.</p>
-<p>${weekLabel(region.week)}까지 네 주 동안의 답변에서 이름이 가장 많이 나온 곳은 ${top}입니다. 답변마다 나오는 식당이 많이 달라서, 1등도 과반이 아닐 때가 많습니다. 맛이나 가격을 잰 순위가 아닙니다. GenRank.com이 매기는 점수 순위와도 다를 수 있습니다. 여기서는 이름이 나온 답변의 수만 셉니다.</p>
-<p>출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a>, 측정 ${weekLabel(region.week)}. 새 주의 측정이 끝나면 이 페이지도 새로 만들어집니다.</p>`;
-}
 
 for (const r of regions) {
   await writeFile(`${OUT}/data/${r.slug}.json`, JSON.stringify(r));

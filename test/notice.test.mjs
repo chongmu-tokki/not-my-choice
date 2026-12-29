@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, chatText, dateLine, decide, eun, iga, noticeHtml, ro, where, won } from '../src/notice.mjs';
+import { candidates, chatText, dateLine, decide, eun, howHtml, iga, noticeHtml, ro, where, won } from '../src/notice.mjs';
 import { digest, linesAbout } from '../src/digest.mjs';
 import { regionData, nationalNames } from '../src/region.mjs';
 import { result } from './fake-api.mjs';
@@ -60,3 +60,9 @@ test('단톡방 글', () => {
   assert.ok(t.includes('제가 고른 거 아닙니다.')); assert.ok(t.includes('2차(가실 분만): 견본커피')); assert.ok(t.includes('GenRank.com'));
 });
 test('자료가 빈 동네', () => { const n = decide({ ...region, qs: [] }, {}); assert.ok(n.empty); assert.ok(noticeHtml(n, W).includes('통지할 곳이 없습니다')); assert.equal(chatText(n, W, ''), ''); });
+test('아래 설명은 고른 동네와 음식을 따라간다', () => {
+  const r = structuredClone(region); r.name = '서면'; for (const q of r.qs) q.text = q.text.replace('강남', '서면');
+  const all = howHtml(r), one = howHtml(r, 'korean');
+  assert.ok(all.includes('서면의 질문')); assert.ok(!all.includes('강남')); assert.ok(one.includes('질문 1개를 씁니다'));
+  assert.equal(howHtml({ ...region, qs: [] }), '');
+});
