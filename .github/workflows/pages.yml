@@ -1,0 +1,74 @@
+name: 통지서 새로 만들기
+
+# 사이트를 열기 전까지는 손으로만 돌린다. 문을 여는 날 push와 schedule을 함께 켠다.
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: 사이트에 올리지 않고 결과만 내려받아 보기
+        type: boolean
+        default: true
+      force:
+        description: 같은 주라도 API에서 다시 받기
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      go: ${{ steps.fetch.outputs.changed == 'true' || github.event_name != 'schedule' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - id: site
+        if: ${{ !inputs.preview }}
+        uses: actions/configure-pages@v5
+      - id: fetch
+        run: npm run fetch
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          SITE_URL: ${{ steps.site.outputs.base_url }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+      - if: steps.fetch.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum fonts-nanum-extra
+          npm run build && npm run og
+        env:
+          SITE_URL: ${{ steps.site.outputs.base_url }}
+      - if: ${{ inputs.preview }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview
+          path: dist
+          retention-days: 3
+      - if: ${{ !inputs.preview && (steps.fetch.outputs.changed == 'true' || github.event_name != 'schedule') }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: ${{ !inputs.preview && needs.build.outputs.go == 'true' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

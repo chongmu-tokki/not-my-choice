@@ -1,0 +1,78 @@
+:root{--cover:#1d3d33;--cover2:#16302a;--foil:#d9b765;--paper:#fdfcf8;--ink:#1b1b1a;--rule:#8d8a82;--seal:#c8281e;--memo:#ffe58a;--pencil:#2f4fa8}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cover);color:#f3efe4;font:16px/1.65 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--foil);outline-offset:2px}
+.board{max-width:1120px;margin:0 auto;padding:20px 18px 56px}
+.top{display:flex;gap:10px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil);letter-spacing:-.02em}
+.lead{margin:10px 0 0;max-width:27em;color:#e3dfd2}
+.rabbit{width:112px;height:auto;flex:none;margin:-58px 6px -4px 0}
+.memo{position:relative;display:inline-block;margin:0 0 22px;padding:9px 16px 10px;background:var(--memo);color:var(--pencil);font:24px/1.25 "Nanum Pen Script","Nanum Pen",cursive;transform:rotate(-1.6deg);box-shadow:0 3px 0 rgba(0,0,0,.22)}
+.ask{margin:22px 0 26px;font-size:19px;line-height:2.35}
+.ask select,.ask input{height:44px;padding:0 8px;border:0;border-bottom:2px solid var(--foil);border-radius:0;background:transparent;font-weight:700;color:#fff}
+.ask select{max-width:9.5em;padding-right:2px}
+.ask option,.ask optgroup{color:#111}
+.ask input[type=number]{width:4.2em;text-align:right}
+.ask #cap{width:5.6em}
+.ask input[type=datetime-local]{width:14em;max-width:100%}
+.paper{position:relative;background:var(--paper);color:var(--ink);padding:26px 20px 18px;box-shadow:0 14px 0 -6px rgba(0,0,0,.18),0 2px 0 #cfcabb;font-family:"Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:16.5px;line-height:1.72}
+.paper a{text-decoration-color:var(--rule);text-underline-offset:3px}
+.paper .org{margin:4px 0 20px;text-align:center;font-weight:800;font-size:21px;letter-spacing:.02em}
+.paper dl{margin:0}
+.paper .to>div,.paper footer dl>div{display:flex;gap:12px}
+.paper dt{flex:none;font-weight:400}
+.paper dd{margin:0}
+.paper .to{padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.paper .to>div:last-child{font-weight:800}
+.paper .to>div:last-child dt{font-weight:800}
+.paper .body{margin:16px 0 0;padding:0 0 0 1.35em}
+.paper .body>li{margin:0 0 12px;padding-left:2px}
+.paper .body dl{margin:12px 0 4px;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.paper .row{display:flex;gap:16px;padding:3px 0}
+.paper .place{align-items:baseline}
+.paper .place strong{display:block;font-size:clamp(25px,7.4vw,36px);font-weight:800;line-height:1.24}
+.paper .place span{color:#5b574f}
+.paper .body ul{margin:4px 0 0;padding-left:1.1em;list-style:"- "}
+.paper .sign{margin:36px 0 34px;text-align:center;font-weight:800;font-size:22px}
+.paper .sign span{position:relative;display:inline-block}
+.seal{position:absolute;left:calc(100% - 26px);top:50%;width:76px;height:76px;transform:translateY(-54%) rotate(-4deg);border:4px solid var(--seal);color:var(--seal);display:flex;flex-direction:column;justify-content:center;align-items:center;font-style:normal;font-size:17px;line-height:1.22;letter-spacing:.02em;mix-blend-mode:multiply}
+.seal b{font-weight:800}
+.stamp .seal{animation:st .26s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes st{from{transform:translateY(-54%) rotate(-12deg) scale(2.1);opacity:0}}
+.paper footer{border-top:2px solid var(--ink);padding-top:10px;font-size:14px;line-height:1.6}
+.paper footer dl{display:flex;flex-wrap:wrap;gap:2px 20px}
+.paper footer p{margin:6px 0 0}
+.paper.none{min-height:220px}
+.do{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0}
+.do button,.do a{display:inline-flex;align-items:center;min-height:50px;padding:0 18px;border:0;background:var(--foil);color:#1c1a12;font-weight:700;text-decoration:none;cursor:pointer}
+.do .plain{background:transparent;color:#f3efe4;box-shadow:inset 0 0 0 1.5px rgba(243,239,228,.55)}
+.slip{margin:30px 0 0;padding:18px 18px 20px;background:#f6d9d3;color:var(--ink)}
+.slip h2{margin:0 0 2px;font:800 21px/1.4 "Nanum Myeongjo","AppleMyungjo","Batang",serif}
+.slip p{margin:0 0 12px}
+.slip .why{display:flex;flex-wrap:wrap;gap:8px}
+.slip .why button{min-height:46px;padding:0 14px;border:1.5px solid var(--ink);background:transparent;cursor:pointer}
+.slip .why button:disabled{opacity:.4;cursor:default}
+.slip output{display:block;margin-top:12px;min-height:1.65em;font:800 18px/1.5 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--seal)}
+.how{margin:44px 0 0;color:#dcd8ca}
+.how h2,.near h2{margin:0 0 8px;font:800 20px/1.4 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil)}
+.how p{margin:0 0 10px;max-width:44em}
+.near{margin:36px 0 0}
+.near dl{margin:0;border-top:1px solid rgba(217,183,101,.45)}
+.near dl>div{display:flex;gap:14px;padding:6px 0;border-bottom:1px solid rgba(217,183,101,.22)}
+.near dt{flex:none;width:3.2em;padding:8px 0;font-weight:700;color:var(--foil)}
+.near dd{margin:0;display:flex;flex-wrap:wrap;gap:0 18px}
+.near a{display:inline-block;padding:8px 0;text-underline-offset:4px;text-decoration-color:rgba(217,183,101,.7)}
+.note{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:92vw;padding:12px 18px;background:#111;color:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
+.note.on{opacity:1}
+@media (min-width:900px){
+.board{padding:44px 28px 80px}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 56px;align-items:start}
+.left{position:sticky;top:44px}
+.rabbit{width:168px;margin:-70px 0 -6px 0}
+h1{font-size:46px;white-space:nowrap}
+.paper{padding:40px 42px 24px;font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){.stamp .seal{animation:none}.note{transition:none}}

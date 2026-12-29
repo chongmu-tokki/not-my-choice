@@ -1,0 +1,22 @@
+{
+  "name": "not-my-choice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "회식 장소를 AI 답변에서 가장 많이 나온 식당으로 정하고, 공문처럼 생긴 결정 통지서를 만든다. 출처: GenRank.com",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "sample": "node scripts/sample.mjs data",
+    "build": "node scripts/build.mjs",
+    "og": "node scripts/og.mjs",
+    "test": "node --test test/*.test.mjs",
+    "start": "npx --yes serve dist"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}

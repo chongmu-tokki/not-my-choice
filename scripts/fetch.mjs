@@ -1,0 +1,87 @@
+// 이번 주 자료를 data/ 에 받는다. 열쇠는 환경 변수 GENRANK_API_KEY 로만 받고, 답변 글은 저장하지 않는다.
+//   1. 지금 떠 있는 사이트(SITE_URL)에 자료가 있으면 먼저 그것을 가져온다.
+//   2. 새 주의 측정이 끝났을 때만 API에 묻는다. FORCE=1 이면 무조건 묻는다.
+// 도중에 멈춰도 받은 동네까지는 새 자료, 나머지는 지난주 자료로 남는다.
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { NATIONAL, nationalNames, regionData, slugsFor } from '../src/region.mjs';
+
+const API = (process.env.GENRANK_API || 'https://www.genrank.com/api/v2').replace(/\/$/, '');
+const KEY = process.env.GENRANK_API_KEY || '';
+const SITE = (process.env.SITE_URL || '').replace(/\/$/, '');
+const DATA = process.env.DATA_DIR || 'data';
+const GAP = +(process.env.GAP_MS ?? 2100); // 1분에 30번을 넘지 않게
+const TRIES = 5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class Quota extends Error {}
+
+let last = 0, calls = 0;
+export async function api(path, params = {}) {
+  const url = `${API}${path}?${new URLSearchParams({ language: 'ko', ...params })}`;
+  for (let i = 0; ; i++) {
+    await sleep(Math.max(0, last + GAP - Date.now()));
+    last = Date.now(); calls++;
+    let res, body;
+    try {
+      res = await fetch(url, { headers: { Authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(30000) });
+      body = await res.json();
+    } catch (e) { if (i >= TRIES) throw new Error(`${path}: ${e.name}`); await sleep(1000 * 2 ** i); continue; }
+    if (res.ok) return body;
+    if (body.code === 'QUOTA_EXCEEDED') throw new Quota(`${path}: 오늘 쓸 수 있는 횟수를 다 썼다`);
+    if ((res.status === 429 || res.status >= 500) && i < TRIES) { await sleep(Math.min(90, +res.headers.get('retry-after') || 2 ** i) * 1000); continue; }
+    throw new Error(`${path}: ${res.status} ${body.code || ''}`);
+  }
+}
+
+const local = async (f) => { try { return JSON.parse(await readFile(`${DATA}/${f}`, 'utf8')); } catch { return null; } };
+const save = (f, v) => writeFile(`${DATA}/${f}`, JSON.stringify(v));
+
+async function restore() {
+  if (!SITE) return;
+  const get = async (f) => { const r = await fetch(`${SITE}/data/${f}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
+  try {
+    const meta = await get('meta.json');
+    for (let i = 0; i < meta.regions.length; i += 10) await Promise.all(meta.regions.slice(i, i + 10).map(async ({ slug }) => save(`regions/${slug}.json`, await get(`${slug}.json`))));
+    await save('meta.json', meta);
+    console.log(`떠 있는 사이트에서 ${meta.regions.length}곳을 가져왔다 (${meta.week})`);
+  } catch (e) { console.log(`떠 있는 사이트에는 자료가 없다 (${e.message})`); }
+}
+
+async function main() {
+  await mkdir(`${DATA}/regions`, { recursive: true });
+  if (!(await local('meta.json'))) await restore();
+  const before = await local('meta.json');
+  const done = async (changed) => { if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\n`); console.log(`요청 ${calls}번, 바뀜 ${changed}`); };
+  if (!KEY) { if (before) return done(false); throw new Error('GENRANK_API_KEY 가 없다'); }
+
+  const { runs } = await api('/runs', { scope: 'regional', weeks: 4 });
+  const week = runs.filter((r) => r.status === 'completed').map((r) => r.week_start.slice(0, 10)).sort().pop();
+  if (!week) throw new Error('끝난 측정이 없다');
+  if (before?.week === week && !before.partial && !process.env.FORCE) return done(false);
+
+  const { regions } = await api('/regions');
+  const byId = new Map(regions.map((r) => [r.id, r]));
+  const sidoOf = (r) => { let x = r; while (x.parent_id && byId.has(x.parent_id)) x = byId.get(x.parent_id); return x.name_ko; };
+  const open = regions.filter((r) => slugsFor(r).some((s) => s.startsWith('places-dining')));
+  const national = nationalNames((await api('/questions/results', { slugs: NATIONAL.join(',') })).results);
+
+  const list = []; let partial = false;
+  for (const r of open) {
+    const old = await local(`regions/${r.slug}.json`);
+    if (old?.week === week && !process.env.FORCE) { list.push({ slug: r.slug }); continue; }
+    if (!partial) {
+      try {
+        const { results } = await api('/questions/results', { region_id: r.slug, slugs: slugsFor(r).join(',') });
+        const d = regionData(r, sidoOf(r), results, national);
+        if (d.qs.length) { await save(`regions/${r.slug}.json`, d); list.push({ slug: r.slug }); }
+        continue;
+      } catch (e) { if (!(e instanceof Quota)) throw e; partial = true; console.log(e.message); }
+    }
+    if (old) list.push({ slug: r.slug });
+  }
+  if (!list.length) throw new Error('받은 동네가 없다');
+  const home = list.some((r) => r.slug === 'seoul-gangnam') ? 'seoul-gangnam' : list[0].slug;
+  await save('meta.json', { week, home, regions: list, ...(partial ? { partial } : {}) });
+  console.log(`${week} 주, 동네 ${list.length}곳`);
+  return done(true);
+}
+await main();

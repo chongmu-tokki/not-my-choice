@@ -1,0 +1,142 @@
+// 통지서의 내용을 정하고 글로 만든다. 서버(빌드)와 화면이 같은 함수를 쓴다.
+
+export const KINDS = { korean: '한식', chinese: '중식', japanese: '일식', western: '양식', any: '맛집' };
+
+// 음식 고르기. 그 동네에 질문이 있는 음식만 보여 준다.
+export const kindOptions = (region, now = '') => `<option value="">아무거나</option>${region.qs.filter((q) => q.kind !== 'any').map((q) => `<option value="${q.kind}"${q.kind === now ? ' selected' : ''}>${KINDS[q.kind]}</option>`).join('')}`;
+
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const won = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+const DIGIT = { 0: 1, 1: 1, 2: 0, 3: 1, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1, 9: 0 };
+// 끝소리에 맞는 조사. 1은 받침이 있다, 2는 ㄹ 받침이다.
+export function tail(word) {
+  const w = String(word).replace(/\([^)]*\)\s*$/, '').replace(/[^0-9A-Za-z가-힣]+$/, '');
+  const c = w.slice(-1);
+  if (/[가-힣]/.test(c)) { const t = (c.charCodeAt(0) - 0xac00) % 28; return t === 0 ? 0 : t === 8 ? 2 : 1; }
+  if (/\d/.test(c)) return c === '1' || c === '7' || c === '8' ? 2 : DIGIT[c];
+  if (/[lL]/.test(c)) return 2;
+  return /[mnbMNB]/.test(c) ? 1 : 0;
+}
+export const eun = (w) => w + (tail(w) ? '은' : '는');
+export const ro = (w) => w + (tail(w) === 1 ? '으로' : '로');
+export const iga = (w) => w + (tail(w) ? '이' : '가');
+
+// 다른 질문에도 나온 식당에 붙이는 특이 사항. 앞은 사실(그 질문), 뒤는 총무의 부탁이다.
+export const ALSO = {
+  date: ['소개팅 맛집', '팀장님과 둘이 마주 앉는 일이 없도록 자리를 배치하십시오.'],
+  'dining-best-date-dining': ['소개팅이나 데이트하기 좋은 레스토랑', '팀장님과 둘이 마주 앉는 일이 없도록 자리를 배치하십시오.'],
+  'dining-best-family-gathering': ['부모님 모시고 가기 좋은 식당', '사장님을 모셔도 됩니다.'],
+  'dining-best-general-2': ['웨이팅해서라도 가볼 만한 맛집', '기다리는 시간은 회식에 넣지 마십시오.'],
+  'dining-best-omakase': ['기념일에 가기 좋은 오마카세', '회비 잔액을 먼저 확인하십시오.'],
+  'dining-best-buffet': ['특별한 날 가기 좋은 호텔 뷔페', '회비 잔액을 먼저 확인하십시오.'],
+  'dining-best-general': ['파인다이닝 레스토랑', '건배사는 작은 목소리로 하십시오.'],
+  'dining-best-company-dinner': ['회식하기 좋은 고깃집', '이의 신청이 받아들여지기 어렵습니다.'],
+  'casual-restaurants-everyday-dining-ko': ['일상적으로 가기 좋은 가성비 맛집', '총무가 반깁니다.'],
+  'korean-dining-foreign-guests': ['외국인 친구 데려가기 좋은 한식당', '해외 지사 손님이 오셔도 됩니다.']
+};
+export const WORD_LINES = {
+  wait: ['웨이팅', '막내를 먼저 보내지 말고 예약하십시오.'],
+  room: ['룸', '건배사가 밖으로 새지 않습니다.'],
+  book: ['예약', '오늘 전화하십시오.'],
+  park: ['주차', '차를 가져오신 분은 술을 드실 수 없습니다.'],
+  group: ['단체 자리', '한 상에 모두 앉을 수 있는지 전화로 확인하십시오.'],
+  price: ['가격', '메뉴판을 먼저 보고 가십시오.']
+};
+
+export const REASONS = {
+  again: { label: '지난번에 갔잖아', ok: true, why: '지난번에 다녀온 곳' },
+  far: { label: '너무 멀어', ok: true, why: '너무 멂' },
+  full: { label: '예약이 안 된대', ok: true, why: '예약이 꽉 참' },
+  just: { label: '그냥 별로', ok: false, why: '기각합니다. ‘그냥’은 사유가 아닙니다.' },
+  you: { label: '총무가 정해 줘', ok: false, why: '각하합니다. 총무에게는 결정할 권한이 없습니다.' }
+};
+export const MAX_APPEAL = 2;
+
+// 한 동네의 질문들에서 이름이 나온 답변의 비율이 높은 차례로 줄을 세운다. 음식을 고르면 그 질문만 본다.
+export function candidates(region, only = '') {
+  const out = [];
+  for (const q of region.qs) {
+    if (only && q.kind !== only) continue;
+    for (const it of q.list) out.push({ ...it, q, share: q.asked ? it.hits / q.asked : 0 });
+  }
+  const seen = new Set();
+  const key = (it) => it.name.replace(/\s+/g, '');
+  return out
+    .sort((a, b) => b.share - a.share || a.rank - b.rank || b.voters - a.voters || a.name.localeCompare(b.name, 'ko'))
+    .filter((it) => !seen.has(key(it)) && seen.add(key(it)));
+}
+
+export function dateLine(iso) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(iso || '');
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  const day = '일월화수목금토'[d.getUTCDay()];
+  let s = `${+m[2]}월 ${+m[3]}일(${day})`;
+  if (m[4]) { const h = +m[4]; s += ` ${h < 12 ? '오전' : h < 18 ? '낮' : '저녁'} ${h % 12 || 12}시${m[5] !== '00' ? ' ' + +m[5] + '분' : ''}`; }
+  return s;
+}
+
+const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+export const services = (n) => (COUNT[n] || n) + ' 곳';
+
+// 통지서 한 장에 들어갈 것
+export function decide(region, opt = {}) {
+  const step = Math.min(MAX_APPEAL, Math.max(0, opt.step | 0));
+  const list = candidates(region, opt.only);
+  if (!list.length) return { empty: true, region, opt };
+  const it = list[Math.min(step, list.length - 1)];
+  const q = it.q;
+  const notes = [];
+  for (const s of it.also || []) if (ALSO[s]) notes.push(`이곳은 ‘${s === 'date' ? region.name + ' ' : ''}${ALSO[s][0]}’ 답변에도 나옵니다. ${ALSO[s][1]}`);
+  const words = Object.entries(it.words || {}).sort((a, b) => b[1] - a[1]);
+  for (const [k, n] of words) if (WORD_LINES[k]) notes.push(`이번 주 답변 ${n}개가 이곳 이야기에 ‘${WORD_LINES[k][0]}’을 적었습니다. ${WORD_LINES[k][1]}`.replace(/’을/, '’' + (tail(WORD_LINES[k][0]) ? '을' : '를')));
+  if (it.hits * 2 <= q.asked) notes.push('과반은 아닙니다. 그래도 가장 많이 나온 이름입니다.');
+  const cafe = region.cafe?.list?.[0];
+  return {
+    cafe: cafe && { name: cafe.name, hits: cafe.hits, asked: region.cafe.asked, slug: region.cafe.slug, text: region.cafe.text },
+    region, opt, step, it, q, last: step >= MAX_APPEAL || step >= list.length - 1, left: list.length,
+    kind: KINDS[q.kind] || '식당', notes: notes.slice(0, 3),
+    why: `AI ${services(q.services)}에 네 주 동안 물은 답변 ${q.asked}개 가운데 ${it.hits}개에 이름이 나왔습니다.`,
+    order: step === 0 ? '가장 많이 나온 이름입니다.' : `이의 신청을 받아들여 ${step === 1 ? '둘째' : '셋째'}로 많이 나온 이름으로 다시 정했습니다.`,
+    when: dateLine(opt.when), people: opt.people || 0, cap: opt.cap || 0
+  };
+}
+
+export const weekLabel = (w) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(w || ''); return m ? `${+m[2]}월 ${+m[3]}일 주` : ''; };
+export const questionUrl = (slug) => `https://www.genrank.com/ko-kr/q/${encodeURIComponent(slug)}`;
+
+export function chatText(n, week, url) {
+  if (n.empty) return '';
+  const L = [`[회식 장소 ${n.step ? '재결정' : '결정'} 통지]`];
+  if (n.when) L.push(`일시: ${n.when}`);
+  L.push(`장소: ${n.it.name} (${n.region.name}, ${n.kind})`);
+  if (n.people) L.push(`인원: ${n.people}명${n.cap ? `, 한 사람 ${won(n.cap)}원까지` : ''}`);
+  if (n.cafe) L.push(`2차(가실 분만): ${n.cafe.name}`);
+  L.push(`이유: AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나왔습니다 (GenRank.com, ${weekLabel(week)})`);
+  L.push('제가 고른 거 아닙니다.');
+  if (url) L.push(n.last ? `통지서 보기: ${url}` : `이의 신청은 여기서 받습니다: ${url}`);
+  return L.join('\n');
+}
+
+export function noticeHtml(n, week, { team = '우리 팀', no = '' } = {}) {
+  if (n.empty) return `<div class="paper none"><h2>통지할 곳이 없습니다</h2><p>${esc(n.region.name)}에서는 이번 주 답변에 나온 식당이 없습니다. 옆 동네를 골라 주십시오.</p></div>`;
+  const li = [];
+  li.push(`<li>관련: GenRank.com의 질문 <a href="${questionUrl(n.q.slug)}" rel="noopener">“${esc(n.q.text)}”</a></li>`);
+  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(n.region.name)} · ${n.kind}</span></dd></div>`];
+  if (n.when) rows.push(`<div class="row"><dt>일시</dt><dd>${n.when}</dd></div>`);
+  if (n.people) rows.push(`<div class="row"><dt>인원</dt><dd>${n.people}명</dd></div>`);
+  if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지</dd></div>`);
+  li.push(`<li>위 질문의 답변을 모두 세어 회식 장소를 아래와 같이 ${n.step ? '다시 ' : ''}정하였기에 통지합니다.<dl>${rows.join('')}</dl></li>`);
+  li.push(`<li>정한 이유: ${n.why} ${n.order}</li>`);
+  if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`);
+  if (n.cafe) li.push(`<li>2차는 가실 분만 <b>${esc(n.cafe.name)}</b>${ro(n.cafe.name).slice(n.cafe.name.length)} 가십시오. <a href="${questionUrl(n.cafe.slug)}" rel="noopener">“${esc(n.cafe.text)}”</a> 답변 ${n.cafe.asked}개 가운데 ${n.cafe.hits}개에 나왔습니다. 총무는 1차까지만 갑니다.</li>`);
+  li.push('<li><b>총무는 이 결정에 관여하지 않았습니다.</b> 끝.</li>');
+  return `<article class="paper" aria-label="회식 장소 결정 통지서">
+<header><p class="org">${esc(team)} 회식장소결정위원회</p>
+<dl class="to"><div><dt>수신</dt><dd>${esc(team)} 전원</dd></div><div><dt>제목</dt><dd>회식 장소 ${n.step ? `재결정(${n.step + 1}차)` : '결정'} 통지</dd></div></dl></header>
+<ol class="body">${li.join('')}</ol>
+<p class="sign"><span>회식장소결정위원회<i class="seal" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></i></span></p>
+<footer><dl><div><dt>기안</dt><dd>AI ${services(n.q.services)}</dd></div><div><dt>결재</dt><dd>AI ${services(n.q.services)}</dd></div><div><dt>협조</dt><dd>총무(마지못해)</dd></div></dl>
+<p>시행 회식-${esc(no || week)} · 측정 ${weekLabel(week)} · 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a></p></footer></article>`;
+}
