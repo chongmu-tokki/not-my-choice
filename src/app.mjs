@@ -29,6 +29,11 @@ function tomorrowSeven() {
   const d = new Date(Date.now() + 864e5), p = (v) => String(v).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T19:00`;
 }
+// 넓은 화면에서는 결정과 단추를 문장 바로 아래에, 휴대폰에서는 통지서를 넘기는 동안 화면 아래에 둔다
+const wide = matchMedia('(min-width:900px)');
+const seat = () => $(wide.matches ? 'fresh' : 'doc').after($('first'));
+wide.addEventListener('change', seat);
+seat();
 const forget = () => Object.assign(st, { cut: [], used: [], by: [], pin: '', week: '', skip: null });
 const skip = () => st.skip || [ledger.lastBefore($('d').value)?.t].filter(Boolean); // 남이 보낸 통지서에는 내 대장을 섞지 않는다
 const options = () => ({ people: +$('n').value || 0, cap: digits($('cap').value), when: $('d').value, only: $('k').value, cut: st.cut, used: st.used, by: st.by, pin: st.pin, week: st.week, skip: skip() });

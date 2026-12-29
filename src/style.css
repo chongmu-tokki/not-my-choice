@@ -12,13 +12,14 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .lead{margin:10px 0 0;max-width:27em;color:#e3dfd2}
 .rabbit{width:112px;height:auto;flex:none;margin:-58px 6px -4px 0}
 .memo{position:relative;display:inline-block;margin:0 0 22px;padding:9px 16px 10px;background:var(--memo);color:var(--pencil);font:24px/1.25 "Nanum Pen Script","Nanum Pen",cursive;transform:rotate(-1.6deg);box-shadow:0 3px 0 rgba(0,0,0,.22)}
-.ask{margin:22px 0 26px;font-size:19px;line-height:2.35}
-.ask select,.ask input{height:44px;padding:0 8px;border:0;border-bottom:2px solid var(--foil);border-radius:0;background:transparent;font-weight:700;color:#fff}
+.ask{margin:20px 0 24px;font-size:18px;line-height:2.4}
+.nb{white-space:nowrap}
+.ask select,.ask input{height:44px;padding:0 5px;border:0;border-bottom:2px solid var(--foil);border-radius:0;background:transparent;font-weight:700;color:#fff}
 .ask select{max-width:9.5em;padding-right:2px}
 .ask option,.ask optgroup{color:#111}
 .ask input[type=number]{width:4.2em;text-align:right}
 .ask #cap{width:5.6em;text-align:right}
-@supports (field-sizing:content){.ask select,.ask #n,.ask #cap{field-sizing:content;width:auto}.ask #n{min-width:2.4em}.ask #cap{min-width:3em}}
+@supports (field-sizing:content){.ask select,.ask #n,.ask #cap{field-sizing:content;width:auto}.ask #n{min-width:2.2em;text-align:center}.ask #cap{min-width:3em}}
 .ask input[type=datetime-local]{width:14em;max-width:100%;color-scheme:dark}
 .paper{position:relative;background:var(--paper);color:var(--ink);padding:26px 20px 18px;box-shadow:0 14px 0 -6px rgba(0,0,0,.18),0 2px 0 #cfcabb;font-family:"Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:16.5px;line-height:1.72}
 .paper a{text-decoration-color:var(--rule);text-underline-offset:3px}
@@ -167,8 +168,10 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .note.on{opacity:1}
 @media (min-width:900px){
 .board{padding:44px 28px 80px}
-.first{position:static;margin:0;padding:22px 0 12px}
-.now{display:none}
+.first{position:static;margin:0;padding:0}
+.first+.do{margin-top:22px}
+.now{margin:0 0 4px;font-size:23px}
+.ask{font-size:19px;margin:22px 0 20px}
 .first button{flex:none}
 .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 56px;align-items:start}
 .left{position:sticky;top:44px}
