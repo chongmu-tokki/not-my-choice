@@ -4,13 +4,15 @@ import { createServer } from 'node:http';
 export const KEY = 'grk_test';
 const MODELS = ['a', 'b', 'c', 'd', 'e', 'f'];
 const REGIONS = [
-  { id: 1, slug: 'seoul', level: 'sido', parent_id: null, name_ko: '서울', leaves: [] },
-  { id: 2, slug: 'seoul-gangnam', level: 'sigungu', parent_id: 1, name_ko: '강남', leaves: ['places-dining', 'places-dining-korean', 'places-dining-japanese', 'places-cafes'] },
-  { id: 3, slug: 'busan', level: 'sido', parent_id: null, name_ko: '부산', leaves: ['places-dining'] },
-  { id: 4, slug: 'jeju', level: 'sido', parent_id: null, name_ko: '제주', leaves: ['services-moving'] }
+  { id: 1, slug: 'seoul', level: 'sido', parent_id: null, name_ko: '서울특별시', leaves: [] },
+  { id: 2, slug: 'seoul-gangnam', level: 'sigungu', parent_id: 1, name_ko: '강남구', leaves: ['places-dining', 'places-dining-korean', 'places-dining-japanese', 'places-cafes'] },
+  { id: 3, slug: 'busan', level: 'sido', parent_id: null, name_ko: '부산광역시', leaves: ['places-dining'] },
+  { id: 4, slug: 'jeju', level: 'sido', parent_id: null, name_ko: '제주특별자치도', leaves: ['services-moving'] }
 ];
 const NAMES = { any: ['견본네', '예시집', '표본 식당'], korean: ['견본솥밥', '예시네 갈비'], japanese: ['견본 이자카야', '예시스시'], cafe: ['견본커피', '예시로스터리'], date: ['예시스시', '견본네'], national: ['견본네', '없는집'] };
 const HITS = [9, 6, 3];
+const CALL = { 'seoul-gangnam': '강남', busan: '부산' };
+const FOOD = { any: '맛집', korean: '한식 맛집', japanese: '일식 맛집', cafe: '카페', date: '소개팅 맛집' };
 
 export function result(slug, week) {
   const kind = slug.includes('date') ? 'date' : slug.startsWith('places-cafes') ? 'cafe' : /korean/.test(slug) ? 'korean' : /japanese/.test(slug) ? 'japanese' : slug.includes('--') ? 'any' : 'national';
@@ -18,7 +20,7 @@ export function result(slug, week) {
   const entities = names.map((name, i) => ({ id: `${slug}/${i}`, slug: `${slug}-${i}`, name }));
   const cells = names.flatMap((_, i) => MODELS.map((m, j) => ({ model_id: m, entity_id: `${slug}/${i}`, trials: 4, mentions: Math.max(0, Math.min(4, Math.ceil((HITS[i] - j) / 2))), mean_rank: i + 1, cited: false })));
   const text = names.map((n, i) => `${i + 1}. **${n}**\n${i ? '가격대가 있는 편입니다.' : '웨이팅이 길어 예약을 권합니다. 룸이 있습니다.'}`).join('\n\n');
-  return { question: { id: slug, slug, text: `${slug} 추천해 줘`, status: 'active', region_id: null, topic: null, categories: [] }, week_start: week, models: MODELS.map((model_id) => ({ model_id })), responses: MODELS.map((model_id, i) => ({ model_id, status: i ? 'ok' : 'empty', response_text: i ? text : '' })), cells_4w: { cells }, entities };
+  return { question: { id: slug, slug, text: FOOD[kind] ? `${CALL[slug.split('--')[1]] || slug} ${FOOD[kind]} 추천해 줘` : `${slug} 추천해 줘`, status: 'active', region_id: null, topic: null, categories: [] }, week_start: week, models: MODELS.map((model_id) => ({ model_id })), responses: MODELS.map((model_id, i) => ({ model_id, status: i ? 'ok' : 'empty', response_text: i ? text : '' })), cells_4w: { cells }, entities };
 }
 
 export async function fakeApi({ week = '2026-12-27', quotaAfter = Infinity, busyFirst = false } = {}) {

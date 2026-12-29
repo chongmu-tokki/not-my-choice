@@ -6,6 +6,12 @@ export const LEAVES = { 'places-dining': 'any', 'places-dining-korean': 'korean'
 export const CAFE = 'places-cafes';
 export const NATIONAL = Object.keys(ALSO).filter((s) => s !== 'date');
 
+// 시도는 짧은 이름으로 부른다. 화면에서 늘어놓는 차례이기도 하다.
+export const SIDO = { 서울특별시: '서울', 경기도: '경기', 인천광역시: '인천', 강원특별자치도: '강원', 대전광역시: '대전', 세종특별자치시: '세종', 충청북도: '충북', 충청남도: '충남', 광주광역시: '광주', 전북특별자치도: '전북', 전라남도: '전남', 대구광역시: '대구', 경상북도: '경북', 부산광역시: '부산', 울산광역시: '울산', 경상남도: '경남', 제주특별자치도: '제주' };
+const short = (s) => SIDO[s] || s;
+// 동네는 질문에 적힌 말로 부른다. 행정 구역이 ‘서구’라도 질문이 “둔산 맛집 추천해 줘”이면 둔산이다.
+const called = (text) => /^(.+?) 맛집 추천해 줘/.exec(text || '')?.[1];
+
 export function slugsFor(region) {
   const open = new Set(region.leaves.filter((l) => l.published).map((l) => l.key));
   const out = [...Object.keys(LEAVES), CAFE].filter((k) => open.has(k)).map((k) => `${k}--${region.slug}`);
@@ -25,10 +31,11 @@ export function nationalNames(results) {
 }
 
 export function regionData(region, sido, results, national = new Map()) {
-  const qs = []; let date = null, cafe = null, week = '';
+  const qs = []; let date = null, cafe = null, week = '', name = '';
   for (const r of results) {
     const d = digest(r); if (r.week_start > week) week = r.week_start;
     const [leaf, , topic] = r.question.slug.split('--');
+    if (LEAVES[leaf] === 'any' && !topic) name = called(d.text) || '';
     if (topic === 'date-dining') date = digest(r, { keep: 99 });
     else if (leaf === CAFE) cafe = { slug: d.slug, text: d.text, asked: d.asked, list: d.list.slice(0, 1).map(({ name, hits }) => ({ name, hits })) };
     else if (LEAVES[leaf] && d.list.length) qs.push({ ...d, kind: LEAVES[leaf] });
@@ -41,5 +48,5 @@ export function regionData(region, sido, results, national = new Map()) {
   }
   const order = Object.values(LEAVES);
   qs.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-  return { slug: region.slug, name: region.name_ko, sido, week: week.slice(0, 10), qs, ...(cafe?.list.length ? { cafe } : {}) };
+  return { slug: region.slug, name: name || short(region.name_ko), area: region.name_ko, sido: short(sido), week: week.slice(0, 10), qs, ...(cafe?.list.length ? { cafe } : {}) };
 }

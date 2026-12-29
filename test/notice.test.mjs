@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, chatText, dateLine, decide, eun, iga, noticeHtml, ro, won } from '../src/notice.mjs';
+import { candidates, chatText, dateLine, decide, eun, iga, noticeHtml, ro, where, won } from '../src/notice.mjs';
 import { digest, linesAbout } from '../src/digest.mjs';
 import { regionData, nationalNames } from '../src/region.mjs';
 import { result } from './fake-api.mjs';
 
 const W = '2026-12-27';
-const REGION = { slug: 'seoul-gangnam', name_ko: '강남', leaves: [] };
+const REGION = { slug: 'seoul-gangnam', name_ko: '강남구', leaves: [] };
 const slugs = ['places-dining--seoul-gangnam', 'places-dining-korean--seoul-gangnam', 'places-dining-japanese--seoul-gangnam', 'places-cafes--seoul-gangnam', 'places-dining--seoul-gangnam--date-dining'];
 const region = regionData(REGION, '서울', slugs.map((s) => result(s, W)), nationalNames([result('dining-best-family-gathering', W)]));
 
@@ -30,6 +30,16 @@ test('답변 글은 자료에 남기지 않는다', () => { assert.ok(!JSON.stri
 test('다른 질문에도 나온 식당을 안다', () => {
   const it = region.qs[0].list.find((x) => x.name === '견본네');
   assert.deepEqual(it.also, ['date', 'dining-best-family-gathering']);
+});
+test('동네는 질문에 적힌 말로 부른다', () => {
+  const r = result('places-dining--x', W); r.question.text = '둔산 맛집 추천해 줘';
+  const d = regionData({ slug: 'x', name_ko: '서구', leaves: [] }, '대전광역시', [r]);
+  assert.equal(d.name, '둔산'); assert.equal(d.area, '서구'); assert.equal(where(d), '대전 둔산');
+  assert.equal(where(region), '서울 강남'); assert.equal(where({ sido: '제주', name: '제주' }), '제주');
+});
+test('같은 부탁은 한 번만 한다', () => {
+  const r = structuredClone(region); r.qs = r.qs.slice(0, 1); r.qs[0].list[0].also = ['date', 'dining-best-date-dining', 'dining-best-general-2'];
+  const { notes } = decide(r, {}); assert.equal(notes.filter((n) => n.includes('마주 앉는')).length, 1); assert.ok(notes.some((n) => n.includes('기다리는 시간')));
 });
 test('음식을 고르면 그 질문만 본다', () => {
   assert.ok(candidates(region).length > candidates(region, 'korean').length);

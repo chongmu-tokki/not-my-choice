@@ -21,6 +21,7 @@ export function tail(word) {
 export const eun = (w) => w + (tail(w) ? '은' : '는');
 export const ro = (w) => w + (tail(w) === 1 ? '으로' : '로');
 export const iga = (w) => w + (tail(w) ? '이' : '가');
+export const where = (r) => (!r.sido || r.sido === r.name ? r.name : `${r.sido} ${r.name}`);
 
 // 다른 질문에도 나온 식당에 붙이는 특이 사항. 앞은 사실(그 질문), 뒤는 총무의 부탁이다.
 export const ALSO = {
@@ -88,7 +89,8 @@ export function decide(region, opt = {}) {
   const it = list[Math.min(step, list.length - 1)];
   const q = it.q;
   const notes = [];
-  for (const s of it.also || []) if (ALSO[s]) notes.push(`이곳은 ‘${s === 'date' ? region.name + ' ' : ''}${ALSO[s][0]}’ 답변에도 나옵니다. ${ALSO[s][1]}`);
+  const asked = new Set(); // 같은 부탁은 한 번만 한다
+  for (const s of it.also || []) if (ALSO[s] && !asked.has(ALSO[s][1])) { asked.add(ALSO[s][1]); notes.push(`이곳은 ‘${s === 'date' ? region.name + ' ' : ''}${ALSO[s][0]}’ 답변에도 나옵니다. ${ALSO[s][1]}`); }
   const words = Object.entries(it.words || {}).sort((a, b) => b[1] - a[1]);
   for (const [k, n] of words) if (WORD_LINES[k]) notes.push(`이번 주 답변 ${n}개가 이곳 이야기에 ‘${WORD_LINES[k][0]}’을 적었습니다. ${WORD_LINES[k][1]}`.replace(/’을/, '’' + (tail(WORD_LINES[k][0]) ? '을' : '를')));
   if (it.hits * 2 <= q.asked) notes.push('과반은 아닙니다. 그래도 가장 많이 나온 이름입니다.');
@@ -110,7 +112,7 @@ export function chatText(n, week, url) {
   if (n.empty) return '';
   const L = [`[회식 장소 ${n.step ? '재결정' : '결정'} 통지]`];
   if (n.when) L.push(`일시: ${n.when}`);
-  L.push(`장소: ${n.it.name} (${n.region.name}, ${n.kind})`);
+  L.push(`장소: ${n.it.name} (${where(n.region)}, ${n.kind})`);
   if (n.people) L.push(`인원: ${n.people}명${n.cap ? `, 한 사람 ${won(n.cap)}원까지` : ''}`);
   if (n.cafe) L.push(`2차(가실 분만): ${n.cafe.name}`);
   L.push(`이유: AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나왔습니다 (GenRank.com, ${weekLabel(week)})`);
@@ -123,7 +125,7 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '' } = {}) {
   if (n.empty) return `<div class="paper none"><h2>통지할 곳이 없습니다</h2><p>${esc(n.region.name)}에서는 이번 주 답변에 나온 식당이 없습니다. 옆 동네를 골라 주십시오.</p></div>`;
   const li = [];
   li.push(`<li>관련: GenRank.com의 질문 <a href="${questionUrl(n.q.slug)}" rel="noopener">“${esc(n.q.text)}”</a></li>`);
-  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(n.region.name)} · ${n.kind}</span></dd></div>`];
+  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind}</span></dd></div>`];
   if (n.when) rows.push(`<div class="row"><dt>일시</dt><dd>${n.when}</dd></div>`);
   if (n.people) rows.push(`<div class="row"><dt>인원</dt><dd>${n.people}명</dd></div>`);
   if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지</dd></div>`);

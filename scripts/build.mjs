@@ -2,6 +2,7 @@
 import { mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { candidates, decide, esc, eun, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, services, weekLabel } from '../src/notice.mjs';
+import { SIDO } from '../src/region.mjs';
 
 const SITE = (process.env.SITE_URL || 'http://localhost:8080').replace(/\/$/, '');
 const BASE = new URL(SITE + '/').pathname;
@@ -14,8 +15,10 @@ const files = (await readdir(`${DATA}/regions`)).filter((f) => f.endsWith('.json
 const regions = [];
 for (const f of files) regions.push(await read(`${DATA}/regions/${f}`));
 if (!regions.length) throw new Error(`${DATA}/ 에 자료가 없다. 먼저 npm run fetch (열쇠 필요) 또는 npm run sample 을 돌린다.`);
-const order = new Map(meta.regions.map((r, i) => [r.slug, i]));
-regions.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
+// 시도 차례로, 그 안에서는 시 전체를 맨 앞에 두고 가나다로 늘어놓는다
+const order = new Map(Object.values(SIDO).map((s, i) => [s, i]));
+const whole = (r) => (r.name === r.sido ? 0 : 1);
+regions.sort((a, b) => (order.get(a.sido) ?? 99) - (order.get(b.sido) ?? 99) || whole(a) - whole(b) || a.name.localeCompare(b.name, 'ko'));
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(`${OUT}/data`, { recursive: true });
@@ -26,7 +29,8 @@ const pages = [];
 const bySido = new Map();
 for (const r of regions) bySido.set(r.sido, [...(bySido.get(r.sido) || []), r]);
 const ready = new Set(regions.filter((r) => !decide(r, {}).empty).map((r) => r.slug)); // 이름이 하나도 없는 동네는 페이지가 없다
-const links = (rs) => rs.filter((r) => ready.has(r.slug)).map((r) => `<a href="${BASE}r/${r.slug}/">${esc(r.name)}</a>`).join(' ');
+const other = (r) => (r.area && !r.area.replaceAll(' ', '').includes(r.name) ? `<i>${esc(r.area)}</i>` : ''); // 둔산(서구)처럼 행정 구역 이름이 다르면 같이 적는다
+const links = (rs) => rs.filter((r) => ready.has(r.slug)).map((r) => `<a href="${BASE}r/${r.slug}/">${esc(r.name)}${other(r)}</a>`).join(' ');
 const options = (now) => {
   return [...bySido].map(([s, rs]) => `<optgroup label="${esc(s)}">${rs.map((r) => `<option value="${r.slug}"${r.slug === now ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
 };

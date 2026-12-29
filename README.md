@@ -52,6 +52,8 @@ GENRANK_API_KEY=... npm run fetch && npm run build && npm run og && npm start
 | `GET /api/v2/questions/results?region_id=` | 동네마다 한 번. 네 주 동안 이름이 나온 수(`cells_4w`)와 이번 주 답변 글 |
 | `GET /api/v2/questions/results` | 전국 질문 아홉 개. 다른 질문에도 나온 식당 찾기 |
 
+동네는 질문에 적힌 말로 부릅니다. 행정 구역이 ‘서구’라도 질문이 “둔산 맛집 추천해 줘”이면 둔산입니다.
+
 동네 75곳이면 한 주에 80번쯤 묻습니다. 1분 30번을 넘지 않게 간격을 두고, 429와 5xx는 `Retry-After`만큼 기다렸다가 다시 묻습니다. 하루 몫을 다 쓰면 받은 동네까지만 새 자료로 바꾸고 나머지는 지난주 자료로 둡니다. 동네마다 자기 측정 주를 적습니다.
 
 ## 자료를 다루는 법

@@ -62,9 +62,10 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .near{margin:36px 0 0}
 .near dl{margin:0;border-top:1px solid rgba(217,183,101,.45)}
 .near dl>div{display:flex;gap:14px;padding:6px 0;border-bottom:1px solid rgba(217,183,101,.22)}
-.near dt{flex:none;width:3.2em;padding:8px 0;font-weight:700;color:var(--foil)}
+.near dt{flex:none;width:2.6em;padding:8px 0;font-weight:700;color:var(--foil)}
 .near dd{margin:0;display:flex;flex-wrap:wrap;gap:0 18px}
 .near a{display:inline-block;padding:8px 0;text-underline-offset:4px;text-decoration-color:rgba(217,183,101,.7)}
+.near a i{margin-left:5px;font-style:normal;font-size:.82em;opacity:.72}
 .note{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:92vw;padding:12px 18px;background:#111;color:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
 .note.on{opacity:1}
 @media (min-width:900px){

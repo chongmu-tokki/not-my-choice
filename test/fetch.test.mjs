@@ -17,7 +17,7 @@ test('받아서 페이지까지 만든다', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'notice-')); const env = { GENRANK_API: api.url, DATA_DIR: join(dir, 'data'), OUT_DIR: join(dir, 'dist'), SITE_URL: '' };
   const a = await go('fetch.mjs', env); assert.match(a.stdout, /바뀜 true/);
   assert.deepEqual((await json(dir, 'data/meta.json')).regions, [{ slug: 'seoul-gangnam' }, { slug: 'busan' }]);
-  const g = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(g.sido, '서울'); assert.equal(g.cafe.list[0].name, '견본커피'); assert.equal(g.qs.length, 3);
+  const g = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(g.sido, '서울'); assert.equal(g.name, '강남'); assert.equal(g.area, '강남구'); assert.equal(g.cafe.list[0].name, '견본커피'); assert.equal(g.qs.length, 3);
   const n = api.log.length; const b = await go('fetch.mjs', env); assert.match(b.stdout, /바뀜 false/); assert.equal(api.log.length, n + 1, '같은 주면 한 번만 묻는다');
 
   await go('build.mjs', { ...env, SITE_URL: 'https://example.test/notice' });

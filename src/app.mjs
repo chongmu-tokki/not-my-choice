@@ -1,4 +1,4 @@
-import { chatText, decide, kindOptions, MAX_APPEAL, noticeHtml, REASONS, weekLabel, won } from './notice.mjs';
+import { chatText, decide, kindOptions, MAX_APPEAL, noticeHtml, REASONS, weekLabel, where, won } from './notice.mjs';
 
 const $ = (id) => document.getElementById(id);
 const boot = JSON.parse($('state').textContent);
@@ -96,7 +96,7 @@ function paint(n) {
   put('수신   우리 팀 전원', 80, 214, 32); put(`제목   회식 장소 ${n.step ? `재결정(${n.step + 1}차)` : '결정'} 통지`, 80, 264, 32, 1); rule(290, 4);
   let Y = 356; put('회식 장소를 아래와 같이 정하였기에 통지합니다.', 80, Y, 31); Y += 92;
   let size = 84; do { x.font = `800 ${size}px ${F}`; size -= 4; } while (x.measureText(n.it.name).width > W - 170 && size > 36);
-  put(n.it.name, 80, Y, size + 4, 1); Y += 52; put(`${n.region.name} · ${n.kind}`, 80, Y, 30, 0, 'left', '#5b574f'); Y += 58;
+  put(n.it.name, 80, Y, size + 4, 1); Y += 52; put(`${where(n.region)} · ${n.kind}`, 80, Y, 30, 0, 'left', '#5b574f'); Y += 58;
   for (const [k, v] of [['일시', n.when], ['인원', n.people && `${n.people}명`], ['예산', n.cap && `한 사람 ${won(n.cap)}원까지`]]) if (v) { put(k, 80, Y, 31); put(v, 180, Y, 31, 1); Y += 48; }
   Y += 22;
   for (const s of [`이유: ${n.why} ${n.order}`, ...n.notes.slice(0, 2)]) { for (const l of wrap(s, 28, W - 160)) { put(l, 80, Y, 28); Y += 42; } Y += 14; }
