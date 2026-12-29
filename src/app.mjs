@@ -16,11 +16,14 @@ let now = null; // 지금 화면에 있는 통지서
 // 주소에 적힌 조건을 되살린다. 단톡방에서 받은 사람도 같은 통지서를 본다.
 function restore() {
   if (query.has('n')) $('n').value = Math.min(99, Math.max(2, +query.get('n') || 8));
-  if (query.has('c')) $('cap').value = Math.max(0, +query.get('c') || 0);
+  if (query.has('c')) $('cap').value = comma(query.get('c'));
   $('d').value = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(query.get('d') || '') ? query.get('d') : tomorrowSeven();
   if (!query.has('w')) return;
   Object.assign(st, { week: query.get('w'), pin: query.get('p') || '', cut: list('z').slice(0, MAX_APPEAL), used: list('o').filter((k) => REASONS[k]?.ok).slice(0, MAX_APPEAL + 1), by: (query.get('b') || '').split('.').map(clean), skip: list('x').slice(0, 1) });
 }
+// 예산은 30,000처럼 쉼표를 찍어 보여 주고, 셀 때는 뺀다
+const digits = (v) => +String(v).replace(/\D/g, '').slice(0, 7) || 0;
+const comma = (v) => digits(v).toLocaleString('ko-KR');
 const clean = (s) => String(s || '').replace(/[^0-9A-Za-z가-힣 ]/g, '').trim().slice(0, 10);
 function tomorrowSeven() {
   const d = new Date(Date.now() + 864e5), p = (v) => String(v).padStart(2, '0');
@@ -28,11 +31,11 @@ function tomorrowSeven() {
 }
 const forget = () => Object.assign(st, { cut: [], used: [], by: [], pin: '', week: '', skip: null });
 const skip = () => st.skip || [ledger.lastBefore($('d').value)?.t].filter(Boolean); // 남이 보낸 통지서에는 내 대장을 섞지 않는다
-const options = () => ({ people: +$('n').value || 0, cap: +$('cap').value || 0, when: $('d').value, only: $('k').value, cut: st.cut, used: st.used, by: st.by, pin: st.pin, week: st.week, skip: skip() });
+const options = () => ({ people: +$('n').value || 0, cap: digits($('cap').value), when: $('d').value, only: $('k').value, cut: st.cut, used: st.used, by: st.by, pin: st.pin, week: st.week, skip: skip() });
 const fired = () => st.used.length > MAX_APPEAL;
 
 function link() {
-  const q = new URLSearchParams({ n: $('n').value, d: $('d').value, c: $('cap').value || '0', w: now.kept ? st.week : now.region.week, p: now.tag });
+  const q = new URLSearchParams({ n: $('n').value, d: $('d').value, c: digits($('cap').value), w: now.kept ? st.week : now.region.week, p: now.tag });
   if (st.cut.length) q.set('z', st.cut.join('.'));
   if (st.used.length) q.set('o', st.used.join('.'));
   if (st.by.some(Boolean)) q.set('b', st.by.join('.'));
@@ -52,6 +55,7 @@ function draw(stamp) {
   $('cal').hidden = $('map').hidden = now.empty || letter;
   $('cal').disabled = !$('d').value;
   $('slip').classList.toggle('over', letter); $('undo').hidden = !st.used.length;
+  $('now').textContent = now.empty ? '' : letter ? `다음 총무는 ${st.by[MAX_APPEAL] || '세 번째 신청인'} 님입니다` : `결정: ${now.it.name}`;
   $('fresh').textContent = stale(region);
   drawLedger();
 }
@@ -82,6 +86,7 @@ function say(t) { const n = $('note'); n.textContent = t; n.classList.add('on');
 const show = (el) => el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 $('r').addEventListener('change', (e) => pick(e.target.value));
+$('cap').addEventListener('input', () => { $('cap').value = comma($('cap').value); });
 for (const id of ['n', 'd', 'cap']) $(id).addEventListener('input', () => { st.pin = ''; draw(false); });
 $('k').addEventListener('change', () => { forget(); $('out').textContent = ''; draw(true); });
 
