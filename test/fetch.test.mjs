@@ -32,8 +32,9 @@ test('받아서 페이지까지 만든다', async (t) => {
   assert.equal(titles.size, 5, '제목이 서로 다르다');
   const have = new Set(files.map((f) => f.replaceAll('\\', '/')));
   const inner = new Set();
-  for (const p of pages) for (const [, u] of (await readFile(join(dir, 'dist', p), 'utf8')).matchAll(/(?:href|src)="\/notice\/([^"#]*)"/g)) inner.add(u === '' || u.endsWith('/') ? u + 'index.html' : u);
+  for (const p of pages) for (const [, u] of (await readFile(join(dir, 'dist', p), 'utf8')).matchAll(/(?:href|src)="\/notice\/([^"#?]*)(?:\?[^"]*)?"/g)) inner.add(u === '' || u.endsWith('/') ? u + 'index.html' : u);
   assert.deepEqual([...inner].filter((u) => !have.has(u)), [], '끊긴 링크가 없다'); assert.ok(inner.has('r/busan/index.html'));
+  const v = /app\.mjs\?v=([0-9a-f]{8})/.exec(await readFile(join(dir, 'dist', 'index.html'), 'utf8'))[1]; assert.ok((await readFile(join(dir, 'dist', 'app.mjs'), 'utf8')).includes(`notice.mjs?v=${v}`), '화면 코드가 한 벌이다');
   assert.ok((await readFile(join(dir, 'dist/sitemap.xml'), 'utf8')).includes('https://example.test/notice/r/busan/'));
 });
 
