@@ -1,14 +1,20 @@
 // GenRank 응답 하나(질문 하나)를 통지서에 쓸 작은 자료로 줄인다.
 // 답변 글은 저장하지 않는다. 낱말이 나온 답변의 수만 센다.
 
+// 회식 심사에 쓰는 낱말. ‘대기업’이나 ‘웨이팅 없이’처럼 뜻이 다른 말은 아래에서 먼저 지운다.
 export const WORDS = {
-  wait: ['웨이팅', '대기', '줄을 서', '줄 서'],
-  book: ['예약'],
-  room: ['룸', '개별실', '프라이빗'],
-  group: ['단체', '회식', '대규모', '넓은'],
-  park: ['주차', '발렛'],
-  price: ['가격대', '비싼', '고가', '가격이 높', '가성비']
+  wait: /웨이팅|대기|줄을?\s*서/,
+  shut: /재료\s*소진|조기\s*(?:마감|소진|품절)|일찍\s*(?:마감|문을?\s*닫)|점심(?:에)?만|점심\s*(?:영업|장사)|저녁\s*영업(?:은|을|이)?\s*(?:안|하지|없)|오후\s*[2-5]시까지/,
+  room: /룸|개별실|별실|프라이빗/,
+  group: /단체|회식/,
+  book: /예약/,
+  drink: /소주|맥주|와인|사케|하이볼|막걸리|안주|위스키|칵테일/,
+  alone: /혼밥|혼자/,
+  park: /주차|발렛/,
+  dear: /비싼|비싸|고가(?!네|옥|집)|가격대가\s*(?:있|높)|가격이\s*(?:높|있)|가격\s*부담/,
+  cheap: /가성비|저렴|합리적/
 };
+const NOT = /대기업|대기실|대기권|룸메이트|룸서비스|쇼룸|(?:웨이팅|대기|줄\s*서는\s*일)(?:\s*시간)?(?:이|가|은|는|도)?\s*(?:거의\s*|별로\s*|비교적\s*)?(?:없|적|짧)[가-힣]*/g;
 
 const strip = (s) => String(s || '').replace(/[*_#>`]/g, '');
 
@@ -26,6 +32,12 @@ export function linesAbout(text, name, others = []) {
     }
   }
   return out.join('\n');
+}
+
+// 식당 이야기에 어떤 낱말이 있는가. 간판에 든 글자(‘다이닝룸’ 같은)는 세지 않는다.
+export function wordsIn(about, name) {
+  const s = about.split(name).join(' ').replace(NOT, ' ');
+  return Object.keys(WORDS).filter((k) => WORDS[k].test(s));
 }
 
 export function digest(result, { keep = 5 } = {}) {
@@ -60,8 +72,7 @@ export function digest(result, { keep = 5 } = {}) {
     it.words = {};
     for (const r of ok) {
       const about = linesAbout(r.response_text, it.name, all);
-      if (!about) continue;
-      for (const [k, ws] of Object.entries(WORDS)) if (ws.some((w) => about.includes(w))) it.words[k] = (it.words[k] || 0) + 1;
+      for (const k of about ? wordsIn(about, it.name) : []) it.words[k] = (it.words[k] || 0) + 1;
     }
   }
   return { slug: q.slug, text: q.text, kind: kindOf(q), asked, services: trials.size, list };

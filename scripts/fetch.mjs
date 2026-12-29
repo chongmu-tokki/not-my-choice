@@ -79,6 +79,7 @@ async function main() {
       try {
         const { results } = await api('/questions/results', { region_id: r.slug, slugs: slugsFor(r).join(',') });
         const d = regionData(r, sidoOf(r), results, national);
+        if (old && old.week < d.week) d.prev = { week: old.week, qs: old.qs }; else if (old?.prev) d.prev = old.prev; // 한 주 전 것까지만 둔다
         if (d.qs.length) { await save(`regions/${r.slug}.json`, d); list.push({ slug: r.slug }); fresh++; }
         continue;
       } catch (e) { if (!(e instanceof Quota)) throw e; partial = true; console.log(e.message); }

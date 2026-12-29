@@ -1,111 +1,158 @@
-import { chatText, decide, howHtml, kindOptions, MAX_APPEAL, noticeHtml, REASONS, weekLabel, where, won } from './notice.mjs';
+import { chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, REASONS, weekLabel } from './notice.mjs';
+import { letterScript, play, script } from './broadcast.mjs';
+import { ics } from './calendar.mjs';
+import { paintLetter, paintNotice } from './paint.mjs';
+import * as ledger from './ledger.mjs';
 
 const $ = (id) => document.getElementById(id);
 const boot = JSON.parse($('state').textContent);
 const cache = new Map([[boot.region.slug, boot.region]]);
 const query = new URLSearchParams(location.search);
-const st = { r: boot.region.slug, step: 0, used: [] };
+const list = (k) => (query.get(k) || '').split('.').filter(Boolean);
+// 이의 신청으로 취소된 곳(cut), 사유(used), 신청인(by), 이미 통지한 곳(pin)과 그때의 자료(week)
+const st = { r: boot.region.slug, cut: [], used: [], by: [], pin: '', week: '', skip: null };
+let now = null; // 지금 화면에 있는 통지서
 
 // 주소에 적힌 조건을 되살린다. 단톡방에서 받은 사람도 같은 통지서를 본다.
 function restore() {
   if (query.has('n')) $('n').value = Math.min(99, Math.max(2, +query.get('n') || 8));
   if (query.has('c')) $('cap').value = Math.max(0, +query.get('c') || 0);
   $('d').value = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(query.get('d') || '') ? query.get('d') : tomorrowSeven();
-  st.step = Math.min(MAX_APPEAL, Math.max(0, +query.get('s') || 0));
-  st.used = (query.get('o') || '').split('.').filter((k) => REASONS[k]);
+  if (!query.has('w')) return;
+  Object.assign(st, { week: query.get('w'), pin: query.get('p') || '', cut: list('z').slice(0, MAX_APPEAL), used: list('o').filter((k) => REASONS[k]?.ok).slice(0, MAX_APPEAL + 1), by: (query.get('b') || '').split('.').map(clean), skip: list('x').slice(0, 1) });
 }
+const clean = (s) => String(s || '').replace(/[^0-9A-Za-z가-힣 ]/g, '').trim().slice(0, 10);
 function tomorrowSeven() {
   const d = new Date(Date.now() + 864e5), p = (v) => String(v).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T19:00`;
 }
-const options = () => ({ people: +$('n').value || 0, cap: +$('cap').value || 0, when: $('d').value, only: $('k').value, step: st.step });
+const forget = () => Object.assign(st, { cut: [], used: [], by: [], pin: '', week: '', skip: null });
+const skip = () => st.skip || [ledger.lastBefore($('d').value)?.t].filter(Boolean); // 남이 보낸 통지서에는 내 대장을 섞지 않는다
+const options = () => ({ people: +$('n').value || 0, cap: +$('cap').value || 0, when: $('d').value, only: $('k').value, cut: st.cut, used: st.used, by: st.by, pin: st.pin, week: st.week, skip: skip() });
+const fired = () => st.used.length > MAX_APPEAL;
 
 function link() {
-  const q = new URLSearchParams({ n: $('n').value, d: $('d').value, c: $('cap').value || '0' });
-  if (st.step) q.set('s', st.step);
+  const q = new URLSearchParams({ n: $('n').value, d: $('d').value, c: $('cap').value || '0', w: now.kept ? st.week : now.region.week, p: now.tag });
+  if (st.cut.length) q.set('z', st.cut.join('.'));
   if (st.used.length) q.set('o', st.used.join('.'));
+  if (st.by.some(Boolean)) q.set('b', st.by.join('.'));
+  if (skip().length) q.set('x', skip().join('.'));
   return `${boot.site}/r/${st.r}/${$('k').value ? $('k').value + '/' : ''}?${q}`;
 }
 
-let now = null;
 function draw(stamp) {
   const region = cache.get(st.r);
   now = decide(region, options());
-  $('doc').innerHTML = noticeHtml(now, region.week);
+  const letter = fired() && !now.empty;
+  $('doc').innerHTML = letter ? letterHtml(st.by[MAX_APPEAL], region, { base: boot.base }) : noticeHtml(now, now.kept ? st.week : region.week, { base: boot.base });
   $('doc').className = stamp && !now.empty ? 'stamp' : '';
-  $('how').innerHTML = howHtml(region, $('k').value);
+  $('how').innerHTML = howHtml(region, $('k').value, boot.base);
   if (!now.empty) $('map').href = `https://map.naver.com/p/search/${encodeURIComponent(`${region.name} ${now.it.name}`)}`;
-  for (const b of ['copy', 'save']) $(b).disabled = now.empty;
-  const closed = now.empty || now.last;
-  document.querySelectorAll('[data-why]').forEach((b) => { b.disabled = closed && REASONS[b.dataset.why].ok; });
-  if (now.last && !now.empty && st.step) $('out').textContent = '이의 신청은 여기까지입니다. 이제 바꿀 수 없습니다.';
+  for (const b of ['air', 'send', 'copy', 'save']) $(b).disabled = now.empty;
+  $('cal').hidden = $('map').hidden = now.empty || letter;
+  $('cal').disabled = !$('d').value;
+  $('slip').classList.toggle('over', letter); $('undo').hidden = !st.used.length;
+  $('fresh').textContent = stale(region);
+  drawLedger();
+}
+
+// 새 자료를 받지 못했으면 화면에서 알린다. API가 멈추면 사이트는 마지막 자료로 남기 때문이다.
+function stale(region) {
+  if (region.week < boot.week) return `${region.name}은(는) 아직 ${weekLabel(region.week)} 자료입니다. 하루에 물을 수 있는 횟수를 다 써서, 다음 날 아침에 다시 받습니다.`;
+  return Date.now() - Date.parse(region.week) > 16 * 864e5 ? `새 자료가 늦어지고 있습니다. 지금은 마지막으로 받은 ${weekLabel(region.week)} 자료로 정합니다.` : '';
 }
 
 async function pick(slug) {
-  st.step = 0; st.used = []; $('out').textContent = '';
+  forget(); $('out').textContent = '';
   if (!cache.has(slug)) {
     $('doc').innerHTML = '<div class="paper none"><h2>통지서를 가져오는 중입니다</h2><p>잠시만 기다려 주십시오.</p></div>';
-    const stop = new AbortController(); const t = setTimeout(() => stop.abort(), 9000);
     try {
-      const res = await fetch(`${boot.base}data/${slug}.json`, { signal: stop.signal });
+      const res = await fetch(`${boot.base}data/${slug}.json`, { signal: AbortSignal.timeout(9000) });
       if (!res.ok) throw new Error(String(res.status));
       cache.set(slug, await res.json());
     } catch {
       $('doc').innerHTML = '<div class="paper none"><h2>통지서가 오다가 멈췄습니다</h2><p>인터넷 연결을 확인하고 다시 눌러 주십시오. 총무 잘못은 아닙니다.</p><p><button type="button" id="again">다시 가져오기</button></p></div>';
       $('again').onclick = () => pick(slug);
       return;
-    } finally { clearTimeout(t); }
+    }
   }
   st.r = slug; $('k').innerHTML = kindOptions(cache.get(slug), $('k').value); draw(true);
 }
-function say(t) { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => n.classList.remove('on'), 2200); }
+function say(t) { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => n.classList.remove('on'), 2600); }
+const show = (el) => el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 $('r').addEventListener('change', (e) => pick(e.target.value));
-for (const id of ['n', 'd', 'cap']) $(id).addEventListener('input', () => draw(false));
-$('k').addEventListener('change', () => { st.step = 0; st.used = []; $('out').textContent = ''; draw(true); });
+for (const id of ['n', 'd', 'cap']) $(id).addEventListener('input', () => { st.pin = ''; draw(false); });
+$('k').addEventListener('change', () => { forget(); $('out').textContent = ''; draw(true); });
+
+// 이의 신청. 두 번까지는 다음 곳으로 다시 정하고, 세 번째 신청인은 다음 총무가 된다.
 document.querySelectorAll('[data-why]').forEach((b) => b.addEventListener('click', () => {
-  const v = REASONS[b.dataset.why];
+  const v = REASONS[b.dataset.why], who = clean($('who').value);
+  if (now.empty || fired()) return;
   if (!v.ok) { $('out').textContent = v.why; return; }
-  if (now.last) return;
-  st.step++; st.used.push(b.dataset.why);
-  $('out').textContent = `받아들입니다. 사유: ${v.why}. 재결정 통지서(${st.step + 1}차)를 보냈습니다.`;
-  draw(true);
-  $('doc').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  st.by.length = st.used.length; st.by.push(who); st.used.push(b.dataset.why); st.pin = '';
+  if (st.cut.length < MAX_APPEAL && now.left > 0) {
+    st.skip = skip(); st.cut.push(now.tag);
+    $('out').textContent = `받아들입니다. 사유: ${v.why}. 재결정 통지서(${st.cut.length + 1}차)로 바꿨습니다. 단톡방에 다시 보내십시오.`;
+  } else {
+    while (st.used.length <= MAX_APPEAL) { st.used.unshift(st.used[0]); st.by.unshift(''); } // 고를 곳이 먼저 떨어져도 임명장으로 간다
+    $('out').textContent = `${who || '세 번째 신청인'} 님을 다음 총무로 임명합니다. 축하드립니다.`;
+  }
+  draw(true); show($('doc'));
 }));
-$('copy').addEventListener('click', async () => {
-  const text = chatText(now, now.region.week, link());
+$('undo').addEventListener('click', () => { forget(); $('out').textContent = ''; draw(true); show($('doc')); });
+
+// 전달하기. 전달한 통지서만 회식 대장에 적는다.
+const message = () => (fired() ? letterText(st.by[MAX_APPEAL], link()) : chatText(now, now.kept ? st.week : now.region.week, link()));
+function record() { if (!fired() && !now.empty && $('d').value) { ledger.add({ d: $('d').value, t: now.tag, name: now.it.name, place: now.region.name, u: link().slice(boot.site.length) }); drawLedger(); } }
+async function copy() {
+  const text = message();
   try { await navigator.clipboard.writeText(text); say('복사했습니다. 단톡방에 붙여 넣고 폰을 내려놓으십시오.'); } catch {
     const a = document.createElement('textarea'); a.value = text; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove();
     say(ok ? '복사했습니다.' : '복사가 막혀 있습니다. 통지서 그림을 저장해 보내 주십시오.');
   }
+  record();
+}
+$('copy').addEventListener('click', copy);
+$('send').addEventListener('click', async () => {
+  if (!navigator.share) return copy();
+  try { await navigator.share({ text: message() }); record(); } catch (e) { if (e.name !== 'AbortError') copy(); }
 });
+const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 $('save').addEventListener('click', async () => {
   await document.fonts.ready;
-  const c = paint(now), blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `회식장소결정통지_${now.region.name}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const c = fired() ? paintLetter(st.by[MAX_APPEAL], now.region) : paintNotice(now, now.kept ? st.week : now.region.week);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png')), name = `${fired() ? '총무임명장' : '회식장소결정통지'}_${now.region.name}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 창을 닫았다 */ } } else download(blob, name);
+  record();
 });
+$('cal').addEventListener('click', () => { const s = ics(now, link()); if (s) { download(new Blob([s], { type: 'text/calendar;charset=utf-8' }), `회식_${now.it.name}.ics`); record(); say('일정 파일을 만들었습니다. 열면 달력에 들어갑니다.'); } });
 
-// 통지서를 1080×1350 그림으로 그린다.
-function paint(n) {
-  const W = 1080, H = 1350, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d');
-  const F = '"Nanum Myeongjo","AppleMyungjo","Batang",serif';
-  const put = (s, X, Y, size, bold, align = 'left', color = '#1b1b1a') => { x.font = `${bold ? 800 : 400} ${size}px ${F}`; x.textAlign = align; x.fillStyle = color; x.fillText(s, X, Y); };
-  const wrap = (s, size, max) => { x.font = `400 ${size}px ${F}`; const out = []; let l = ''; for (const w of s.split(' ')) { if (l && x.measureText(l + ' ' + w).width > max) { out.push(l); l = w; } else l = l ? l + ' ' + w : w; } return [...out, l]; };
-  const rule = (Y, t) => { x.fillStyle = '#1b1b1a'; x.fillRect(80, Y, W - 160, t); };
-  x.fillStyle = '#1d3d33'; x.fillRect(0, 0, W, H); x.fillStyle = '#fdfcf8'; x.fillRect(36, 36, W - 72, H - 72);
-  put('우리 팀 회식장소결정위원회', W / 2, 130, 42, 1, 'center');
-  put('수신   우리 팀 전원', 80, 214, 32); put(`제목   회식 장소 ${n.step ? `재결정(${n.step + 1}차)` : '결정'} 통지`, 80, 264, 32, 1); rule(290, 4);
-  let Y = 356; put('회식 장소를 아래와 같이 정하였기에 통지합니다.', 80, Y, 31); Y += 92;
-  let size = 84; do { x.font = `800 ${size}px ${F}`; size -= 4; } while (x.measureText(n.it.name).width > W - 170 && size > 36);
-  put(n.it.name, 80, Y, size + 4, 1); Y += 52; put(`${where(n.region)} · ${n.kind}`, 80, Y, 30, 0, 'left', '#5b574f'); Y += 58;
-  for (const [k, v] of [['일시', n.when], ['인원', n.people && `${n.people}명`], ['예산', n.cap && `한 사람 ${won(n.cap)}원까지`]]) if (v) { put(k, 80, Y, 31); put(v, 180, Y, 31, 1); Y += 48; }
-  Y += 22;
-  for (const s of [`이유: ${n.why} ${n.order}`, ...n.notes.slice(0, 2)]) { for (const l of wrap(s, 28, W - 160)) { put(l, 80, Y, 28); Y += 42; } Y += 14; }
-  put('총무는 이 결정에 관여하지 않았습니다.  끝.', 80, Math.min(Y + 12, 1090), 32, 1);
-  put('회식장소결정위원회', W / 2 - 30, 1190, 40, 1, 'center');
-  x.save(); x.translate(W / 2 + 208, 1172); x.rotate(-0.07); x.globalCompositeOperation = 'multiply'; x.strokeStyle = '#c8281e'; x.lineWidth = 7; x.strokeRect(-62, -62, 124, 124); ['제가', '고른거', '아닙니다'].forEach((s, i) => put(s, 0, -22 + i * 36, 29, 1, 'center', '#c8281e')); x.restore();
-  rule(1238, 3); put(`측정 ${weekLabel(n.region.week)} · 출처: GenRank.com`, 80, 1282, 25);
-  return c;
+// 사내 방송
+let stop = null;
+function air() {
+  const lines = fired() ? letterScript(st.by[MAX_APPEAL]) : script(now), tv = $('tv');
+  if (!lines.length) return;
+  tv.classList.remove('done'); if (!tv.open) tv.showModal();
+  $('stop').textContent = '방송 멈추기'; $('replay').hidden = true;
+  const line = (l) => { $('line').className = l.big ? 'big' : ''; $('line').textContent = l.show; $('sub').textContent = l.sub || ''; tv.classList.remove('beat'); void tv.offsetWidth; tv.classList.add('beat'); };
+  stop?.(); stop = play(lines, { onLine: line, onEnd: () => { line(lines.find((l) => l.big)); tv.classList.add('done'); $('stop').textContent = '닫기'; $('replay').hidden = false; } });
+  record();
+}
+$('air').addEventListener('click', air); $('replay').addEventListener('click', air);
+$('stop').addEventListener('click', () => $('tv').close());
+$('tv').addEventListener('close', () => { stop?.(); stop = null; });
+
+// 회식 대장. 이 기기에만 적고, 지난번에 간 곳은 다음 심사에서 뺀다.
+function drawLedger() {
+  const all = ledger.all(); $('book').hidden = !all.length;
+  $('rows').replaceChildren(...all.map((e) => {
+    const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('button');
+    a.href = boot.base.replace(/\/$/, '') + e.u; a.textContent = e.name; b.type = 'button'; b.textContent = '지우기'; b.setAttribute('aria-label', `${e.name} 지우기`);
+    b.onclick = () => { ledger.remove(e.d); draw(false); };
+    li.append(`${dateLine(e.d.slice(0, 10))} `, a, ` (${e.place}) `, b); return li;
+  }));
 }
 
 restore(); draw(false);

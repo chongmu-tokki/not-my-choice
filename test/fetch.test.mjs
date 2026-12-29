@@ -22,20 +22,24 @@ test('받아서 페이지까지 만든다', async (t) => {
 
   await go('build.mjs', { ...env, SITE_URL: 'https://example.test/notice' });
   const files = await readdir(join(dir, 'dist'), { recursive: true });
-  const pages = files.filter((f) => f.endsWith('index.html')); assert.equal(pages.length, 5);
+  const pages = files.filter((f) => f.endsWith('index.html')); assert.equal(pages.length, 7, '첫 화면, 동네 둘, 음식 둘, 보고서, 규정');
   const titles = new Set();
   for (const p of pages) {
     const h = await readFile(join(dir, 'dist', p), 'utf8');
     titles.add(/<title>(.*?)<\/title>/.exec(h)[1]);
-    assert.ok(h.includes('출처: ') && h.includes('GenRank.com') && h.includes('측정 12월 27일 주')); assert.ok(!h.includes(KEY)); assert.ok(!/noindex/.test(h)); assert.ok(h.includes('<strong>견본'));
+    assert.ok(h.includes('출처: ') && h.includes('GenRank.com') && h.includes('12월 27일 주')); assert.ok(!h.includes(KEY)); assert.ok(!/noindex/.test(h)); if (!/^(report|rule)/.test(p)) assert.ok(h.includes('<strong>견본') && h.includes('측정 12월 27일 주'));
   }
-  assert.equal(titles.size, 5, '제목이 서로 다르다');
+  assert.equal(titles.size, 7, '제목이 서로 다르다');
   const have = new Set(files.map((f) => f.replaceAll('\\', '/')));
   const inner = new Set();
   for (const p of pages) for (const [, u] of (await readFile(join(dir, 'dist', p), 'utf8')).matchAll(/(?:href|src)="\/notice\/([^"#?]*)(?:\?[^"]*)?"/g)) inner.add(u === '' || u.endsWith('/') ? u + 'index.html' : u);
   assert.deepEqual([...inner].filter((u) => !have.has(u)), [], '끊긴 링크가 없다'); assert.ok(inner.has('r/busan/index.html'));
   const v = /app\.mjs\?v=([0-9a-f]{8})/.exec(await readFile(join(dir, 'dist', 'index.html'), 'utf8'))[1]; assert.ok((await readFile(join(dir, 'dist', 'app.mjs'), 'utf8')).includes(`notice.mjs?v=${v}`), '화면 코드가 한 벌이다');
   assert.ok((await readFile(join(dir, 'dist/sitemap.xml'), 'utf8')).includes('https://example.test/notice/r/busan/'));
+
+  const next = await fakeApi({ week: '2027-01-03' }); t.after(next.close); const env2 = { ...env, GENRANK_API: next.url };
+  assert.match((await go('fetch.mjs', env2)).stdout, /바뀜 true/); await go('fetch.mjs', { ...env2, FORCE: '1' });
+  const h = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(h.week, '2027-01-03'); assert.equal(h.prev.week, '2026-12-27', '한 주 전 자료를 옆에 둔다. 같은 주를 다시 받아도 그대로다'); assert.equal(h.prev.qs.length, 3); assert.equal(h.prev.prev, undefined);
 });
 
 test('횟수를 다 쓰면 받은 데까지만 새로 쓴다', async (t) => {

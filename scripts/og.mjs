@@ -19,11 +19,11 @@ const base = await sharp({ create: { width: 1200, height: 630, channels: 3, back
 ]).png().toBuffer();
 
 const card = (p) => {
-  const title = `${p.where}${p.kind ? ' ' + p.kind : ''} 회식 장소`;
+  const { title } = p;
   const size = Math.min(76, Math.floor(660 / [...title].reduce((w, c) => w + (c === ' ' ? 0.3 : 0.96), 0)));
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
 <text x="100" y="342" ${M} font-size="${size}" fill="#1b1b1a" letter-spacing="-1">${esc(title)}</text>
-<text x="100" y="436" ${M} font-size="76" fill="#1b1b1a" letter-spacing="-1">결정 통지서</text>
+<text x="100" y="436" ${M} font-size="76" fill="#1b1b1a" letter-spacing="-1">${esc(p.sub)}</text>
 <g transform="translate(662 420) rotate(-6)" fill="#c8281e"><rect x="-70" y="-70" width="140" height="140" fill="none" stroke="#c8281e" stroke-width="7"/>
 <g ${M} font-size="32" text-anchor="middle"><text y="-27">제가</text><text y="12">고른거</text><text y="51">아닙니다</text></g></g>
 <text x="100" y="560" ${M} font-size="23" fill="#5b574f">측정 ${esc(p.week)} · 출처: GenRank.com</text></svg>`);
