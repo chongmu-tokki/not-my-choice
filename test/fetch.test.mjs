@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { fakeApi, KEY } from './fake-api.mjs';
 
 const run = promisify(execFile);
-const go = (script, env) => run(process.execPath, [`scripts/${script}`], { env: { PATH: process.env.PATH, GAP_MS: '0', GENRANK_API_KEY: KEY, ...env } });
+const go = (script, env) => run(process.execPath, [`scripts/${script}`], { env: { PATH: process.env.PATH, GAP_MS: '0', GENRANK_API_KEY: KEY, NOW: '2027-01-04T01:00:00Z', ...env } });
 const json = async (...p) => JSON.parse(await readFile(join(...p), 'utf8'));
 
 test('받아서 페이지까지 만든다', async (t) => {
@@ -59,4 +59,12 @@ test('떠 있는 사이트의 자료를 다시 쓴다', async (t) => {
 test('열쇠가 틀리면 멈춘다', async (t) => {
   const api = await fakeApi(); t.after(api.close); const dir = await mkdtemp(join(tmpdir(), 'notice-'));
   await assert.rejects(go('fetch.mjs', { GENRANK_API: api.url, DATA_DIR: join(dir, 'd'), SITE_URL: '', GENRANK_API_KEY: 'grk_wrong' }), /401 UNAUTHORIZED/);
+});
+
+test('일요일에는 묻지 않고, 첫 물음부터 막히면 있던 자료로 둔다', async (t) => {
+  const api = await fakeApi(); t.after(api.close); const dir = await mkdtemp(join(tmpdir(), 'notice-')); const env = { GENRANK_API: api.url, DATA_DIR: join(dir, 'd'), SITE_URL: '' };
+  await go('fetch.mjs', { ...env, NOW: '2027-01-03T03:00:00Z' }); const before = await json(dir, 'd/meta.json'); assert.equal(before.regions.length, 2, '자료가 하나도 없으면 일요일에도 받는다');
+  const n = api.log.length; const a = await go('fetch.mjs', { ...env, NOW: '2027-01-03T03:00:00Z' }); assert.match(a.stdout, /묻지 않는다/); assert.match(a.stdout, /바뀜 false/); assert.equal(api.log.length, n);
+  const dry = await fakeApi({ quotaAfter: 0 }); t.after(dry.close);
+  const b = await go('fetch.mjs', { ...env, GENRANK_API: dry.url, FORCE: '1' }); assert.match(b.stdout, /있던 자료로 둔다/); assert.match(b.stdout, /바뀜 false/); assert.deepEqual(await json(dir, 'd/meta.json'), before);
 });

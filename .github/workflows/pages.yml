@@ -3,10 +3,10 @@ name: 통지서 새로 만들기
 on:
   push:
     branches: [main]
-  # 새 주가 끝났는지 일요일에는 세 시간마다, 다른 날에는 하루 한 번 본다 (UTC)
+  # 새 주가 끝났는지 날마다 아침 7시 23분에 보고, 월요일에는 세 시간마다 더 본다 (UTC로 적는다)
   schedule:
-    - cron: '23 */3 * * 0'
     - cron: '23 22 * * *'
+    - cron: '23 */3 * * 1'
   workflow_dispatch:
     inputs:
       preview:

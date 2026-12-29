@@ -1,6 +1,7 @@
 // 이번 주 자료를 data/ 에 받는다. 열쇠는 환경 변수 GENRANK_API_KEY 로만 받고, 답변 글은 저장하지 않는다.
 //   1. 지금 떠 있는 사이트(SITE_URL)에 자료가 있으면 먼저 그것을 가져온다.
 //   2. 새 주의 측정이 끝났을 때만 API에 묻는다. FORCE=1 이면 무조건 묻는다.
+//      일요일은 측정하는 날이라 1분 10번, 하루 100번으로 줄어든다. 자료가 있으면 월요일까지 기다린다.
 // 도중에 멈춰도 받은 동네까지는 새 자료, 나머지는 지난주 자료로 남는다.
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { NATIONAL, nationalNames, regionData, slugsFor } from '../src/region.mjs';
@@ -11,6 +12,7 @@ const SITE = (process.env.SITE_URL || '').replace(/\/$/, '');
 const DATA = process.env.DATA_DIR || 'data';
 const GAP = +(process.env.GAP_MS ?? 2100); // 1분에 30번을 넘지 않게
 const TRIES = 5;
+const SUNDAY = new Date(+new Date(process.env.NOW || Date.now()) + 9 * 36e5).getUTCDay() === 0; // 한국 시간
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Quota extends Error {}
 
@@ -46,12 +48,17 @@ async function restore() {
   } catch (e) { console.log(`떠 있는 사이트에는 자료가 없다 (${e.message})`); }
 }
 
+async function done(changed) {
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
+  console.log(`요청 ${calls}번, 바뀜 ${changed}`);
+}
+
 async function main() {
   await mkdir(`${DATA}/regions`, { recursive: true });
   if (!(await local('meta.json'))) await restore();
   const before = await local('meta.json');
-  const done = async (changed) => { if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${changed}\n`); console.log(`요청 ${calls}번, 바뀜 ${changed}`); };
   if (!KEY) { if (before) return done(false); throw new Error('GENRANK_API_KEY 가 없다'); }
+  if (SUNDAY && before && !process.env.FORCE) { console.log('일요일은 측정하는 날이라 묻지 않는다'); return done(false); }
 
   const { runs } = await api('/runs', { scope: 'regional', weeks: 4 });
   const week = runs.filter((r) => r.status === 'completed').map((r) => r.week_start.slice(0, 10)).sort().pop();
@@ -64,7 +71,7 @@ async function main() {
   const open = regions.filter((r) => slugsFor(r).some((s) => s.startsWith('places-dining')));
   const national = nationalNames((await api('/questions/results', { slugs: NATIONAL.join(',') })).results);
 
-  const list = []; let partial = false;
+  const list = []; let partial = false, fresh = 0;
   for (const r of open) {
     const old = await local(`regions/${r.slug}.json`);
     if (old?.week === week && !process.env.FORCE) { list.push({ slug: r.slug }); continue; }
@@ -72,16 +79,20 @@ async function main() {
       try {
         const { results } = await api('/questions/results', { region_id: r.slug, slugs: slugsFor(r).join(',') });
         const d = regionData(r, sidoOf(r), results, national);
-        if (d.qs.length) { await save(`regions/${r.slug}.json`, d); list.push({ slug: r.slug }); }
+        if (d.qs.length) { await save(`regions/${r.slug}.json`, d); list.push({ slug: r.slug }); fresh++; }
         continue;
       } catch (e) { if (!(e instanceof Quota)) throw e; partial = true; console.log(e.message); }
     }
     if (old) list.push({ slug: r.slug });
   }
   if (!list.length) throw new Error('받은 동네가 없다');
+  if (partial && !fresh && before) return done(false);
   const home = list.some((r) => r.slug === 'seoul-gangnam') ? 'seoul-gangnam' : list[0].slug;
   await save('meta.json', { week, home, regions: list, ...(partial ? { partial } : {}) });
   console.log(`${week} 주, 동네 ${list.length}곳`);
   return done(true);
 }
-await main();
+try { await main(); } catch (e) {
+  if (!(e instanceof Quota) || !(await local('meta.json'))) throw e;
+  console.log(`${e.message}. 있던 자료로 둔다`); await done(false);
+}
