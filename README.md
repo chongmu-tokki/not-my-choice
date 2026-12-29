@@ -1,13 +1,13 @@
 # 제가 고른 거 아닙니다
 
+**[통지서 받으러 가기](https://chongmu-tokki.github.io/not-my-choice/)**
+
 팀장님이 “회식 장소, 알아서 잡아 봐~”라고 한 순간에 여는 페이지입니다. 동네를 고르면 AI 답변에 가장 많이 나온 식당으로 **회식 장소 결정 통지서**가 나옵니다. 총무는 고른 사람이 아니라 전달한 사람이 됩니다.
 
 - 자료 출처: [GenRank.com](https://www.genrank.com)
 - 만든 곳: 인스타그램 [총무토끼](https://www.instagram.com/chongmu_tokki/)
 
 ![서면 회식 장소 결정 통지서](docs/share.jpg)
-
-(공유 그림의 생김새입니다. 견본 자료로 만들었습니다.)
 
 ## 하는 일
 
