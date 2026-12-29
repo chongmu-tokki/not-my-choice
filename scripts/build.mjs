@@ -1,6 +1,7 @@
 // data/ 를 읽어 dist/ 에 페이지를 만든다. 동네마다, 동네의 음식마다 주소가 하나씩 생긴다.
 import { mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { decide, esc, eun, howHtml, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, services, weekLabel } from '../src/notice.mjs';
 import { SIDO } from '../src/region.mjs';
 
@@ -22,7 +23,10 @@ regions.sort((a, b) => (order.get(a.sido) ?? 99) - (order.get(b.sido) ?? 99) || 
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(`${OUT}/data`, { recursive: true });
-for (const f of ['style.css', 'notice.mjs', 'app.mjs']) await cp(`src/${f}`, `${OUT}/${f}`);
+// 파일 주소에 내용 표시(v)를 붙여, 다시 온 사람이 예전 화면 코드를 섞어 쓰지 않게 한다
+const code = await Promise.all(['style.css', 'notice.mjs', 'app.mjs'].map(async (f) => [f, await readFile(`src/${f}`, 'utf8')]));
+const V = createHash('sha256').update(code.map(([, c]) => c).join('')).digest('hex').slice(0, 8);
+for (const [f, c] of code) await writeFile(`${OUT}/${f}`, c.replace("from './notice.mjs'", `from './notice.mjs?v=${V}'`));
 if (existsSync('assets')) await cp('assets', `${OUT}/assets`, { recursive: true });
 
 const pages = [];
@@ -47,7 +51,7 @@ function page({ path, region, kind = '', title, desc }) {
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(share)}"><meta property="og:description" content="제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다."><meta property="og:url" content="${url}"><meta property="og:image" content="${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap">
-<link rel="stylesheet" href="${BASE}style.css"><link rel="icon" href="${BASE}assets/icon.png">
+<link rel="stylesheet" href="${BASE}style.css?v=${V}"><link rel="icon" href="${BASE}assets/icon.png">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
 <div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.png" alt="정색한 총무 토끼" width="300" height="496"></div>
@@ -59,7 +63,7 @@ function page({ path, region, kind = '', title, desc }) {
 <section class="how"><h2>어떻게 정했나</h2><div id="how">${howHtml(region, kind)}</div><p>먹고 나서 나눌 때는 <a href="https://claude.ai/artifact/ArnASVpQzaNGDXWjbkE2de#dinner" rel="noopener">총무토끼 회식비 정산기</a>가 한 사람 금액을 계산합니다.</p></section>
 ${path === '/' ? `<nav class="near"><h2>통지서가 나온 동네 ${ready.size}곳</h2><dl>${[...bySido].map(([s, rs]) => [s, links(rs)]).filter(([, l]) => l).map(([s, l]) => `<div><dt>${esc(s)}</dt><dd>${l}</dd></div>`).join('')}</dl></nav>` : `<nav class="near"><h2>다른 동네의 통지서</h2><dl>${near ? `<div><dt>${esc(region.sido)}</dt><dd>${near}</dd></div>` : ''}<div><dt>전국</dt><dd><a href="${BASE}">처음으로</a></dd></div></dl></nav>`}
 </main><div class="note" id="note" role="status"></div>
-<script type="application/json" id="state">${JSON.stringify({ base: BASE, site: SITE, kind, region }).replace(/</g, '\\u003c')}</script><script type="module" src="${BASE}app.mjs"></script></body></html>`;
+<script type="application/json" id="state">${JSON.stringify({ base: BASE, site: SITE, kind, region }).replace(/</g, '\\u003c')}</script><script type="module" src="${BASE}app.mjs?v=${V}"></script></body></html>`;
 }
 const mapUrl = (n) => (n.empty ? '#' : `https://map.naver.com/p/search/${encodeURIComponent(`${n.region.name} ${n.it.name}`)}`);
 
@@ -77,7 +81,7 @@ for (const r of regions) {
 }
 const home = regions.find((r) => r.slug === (meta.home || regions[0].slug)) || regions[0];
 await writeFile(`${OUT}/index.html`, page({ path: '/', region: home, title: '제가 고른 거 아닙니다: AI가 정한 회식 장소 결정 통지서', desc: '동네만 고르면 AI 답변에 가장 많이 나온 식당으로 회식 장소 결정 통지서를 써 드립니다. 이의 신청도 받습니다. 출처 GenRank.com.' }));
-await writeFile(`${OUT}/404.html`, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반송된 통지서</title><link rel="stylesheet" href="${BASE}style.css"><main class="board"><div class="paper"><p class="org">반송</p><p>이 주소로는 통지서를 보낸 적이 없습니다. <a href="${BASE}">처음으로 돌아가 동네를 골라 주십시오.</a></p></div></main></html>`);
+await writeFile(`${OUT}/404.html`, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반송된 통지서</title><link rel="stylesheet" href="${BASE}style.css?v=${V}"><main class="board"><div class="paper"><p class="org">반송</p><p>이 주소로는 통지서를 보낸 적이 없습니다. <a href="${BASE}">처음으로 돌아가 동네를 골라 주십시오.</a></p></div></main></html>`);
 await writeFile(`${OUT}/robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map((p) => `<url><loc>${SITE}${p.path}</loc><lastmod>${p.region.week}</lastmod></url>`).join('')}</urlset>`);
 await writeFile(`${OUT}/og.json`, JSON.stringify(pages.filter((p) => p.path !== '/').map((p) => ({ file: `${p.region.slug}${p.kind ? '-' + p.kind : ''}`, where: p.region.name, kind: p.kind ? KINDS[p.kind] : '', week: weekLabel(p.region.week) }))));
