@@ -1,6 +1,7 @@
 // 통지서의 내용을 정하고 글로 만든다. 서버(빌드)와 화면이 같은 함수를 쓴다.
 import { BIG, examine, nextDay, plain, roomy, tag } from './rule.mjs';
 import { FARE, fare } from './fare.mjs';
+import { emptyHtml } from './trouble.mjs';
 
 export const KINDS = { korean: '한식', chinese: '중식', japanese: '일식', western: '양식', any: '맛집' };
 
@@ -160,7 +161,7 @@ function logHtml(n) {
 }
 
 export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' } = {}) {
-  if (n.empty) return `<div class="paper none"><h2>통지할 곳이 없습니다</h2><p>${esc(n.region.name)}에서는 이번 주 답변에 나온 식당이 없습니다. 옆 동네를 골라 주십시오.</p></div>`;
+  if (n.empty) return emptyHtml(esc(n.region.name));
   const li = [];
   li.push(`<li>관련: <a href="${base}rule/">회식장소 선정 규정</a>, GenRank.com의 질문 ${ask(n.q, `“${n.q.text}”`)}</li>`);
   const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind}</span><span>${ask(n.q, `GenRank.com 답변 ${n.q.asked}개 가운데 ${n.it.hits}개`)}에 나온 곳</span></dd></div>`];
@@ -193,6 +194,12 @@ export function letterHtml(who, region, { base = '/' } = {}) {
 <p>위 사람은 ${esc(region.name)} 회식 장소에 세 번째로 이의를 신청하였으므로 <a href="${base}rule/">회식장소 선정 규정</a> 제6조에 따라 다음 회식 총무로 임명합니다.</p>
 <p>다음 장소는 직접 고르시기 바랍니다. 거절은 이의 신청으로 보지 않습니다. 고르기 어려우면 <a href="${base}">통지서에 맡기십시오</a>.</p>
 <p class="sign"><span>회식장소결정위원회<i class="seal" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></i></span></p></article>`;
+}
+
+// 같은 동네의 음식별 통지서로 가는 링크. 음식마다 주소가 따로 있다.
+export function alsoHtml(region, kind = '', base = '/') {
+  const to = [['any', '전체'], ...region.qs.filter((q) => q.kind !== 'any' && q.list.length).map((q) => [q.kind, KINDS[q.kind]])].filter(([k]) => k !== (kind || 'any'));
+  return to.length ? `${esc(region.name)}의 다른 통지서: ${to.map(([k, t]) => `<a href="${base}r/${region.slug}/${k === 'any' ? '' : k + '/'}">${t}</a>`).join(' ')}` : '';
 }
 
 // 통지서 아래에 붙는 설명. 동네나 음식을 바꾸면 화면에서도 다시 쓴다.

@@ -2,9 +2,10 @@
 import { mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { decide, esc, eun, howHtml, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, ro, weekLabel } from '../src/notice.mjs';
+import { head, META } from '../src/head.mjs';
+import { alsoHtml, decide, esc, howHtml, kindOptions, KINDS, noticeHtml, REASONS, weekLabel } from '../src/notice.mjs';
 import { SIDO } from '../src/region.mjs';
-import { doorsHtml, headline, reportHtml, survey } from '../src/report.mjs';
+import { doorsSvg, headline, reportHtml, survey } from '../src/report.mjs';
 import { ARTICLES, USUAL } from '../src/rule.mjs';
 
 const SITE = (process.env.SITE_URL || 'http://localhost:8080').replace(/\/$/, '');
@@ -26,7 +27,7 @@ regions.sort((a, b) => (order.get(a.sido) ?? 99) - (order.get(b.sido) ?? 99) || 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(`${OUT}/data`, { recursive: true });
 // 파일 주소에 내용 표시(v)를 붙여, 다시 온 사람이 예전 화면 코드를 섞어 쓰지 않게 한다
-const code = await Promise.all(['style.css', 'rule.mjs', 'fare.mjs', 'notice.mjs', 'broadcast.mjs', 'calendar.mjs', 'ledger.mjs', 'paint.mjs', 'app.mjs'].map(async (f) => [f, await readFile(`src/${f}`, 'utf8')]));
+const code = await Promise.all(['style.css', 'rule.mjs', 'fare.mjs', 'trouble.mjs', 'notice.mjs', 'broadcast.mjs', 'calendar.mjs', 'ledger.mjs', 'paint.mjs', 'app.mjs'].map(async (f) => [f, await readFile(`src/${f}`, 'utf8')]));
 const V = createHash('sha256').update(code.map(([, c]) => c).join('')).digest('hex').slice(0, 8);
 for (const [f, c] of code) await writeFile(`${OUT}/${f}`, c.replace(/from '(\.\/[a-z]+\.mjs)'/g, `from '$1?v=${V}'`));
 if (existsSync('assets')) await cp('assets', `${OUT}/assets`, { recursive: true });
@@ -42,28 +43,17 @@ const options = (now) => {
 };
 
 const found = survey(regions.filter((r) => ready.has(r.slug)));
-const FACE = 'https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap';
-// 글꼴을 기다리지 않고 글부터 보여 준다
-const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="${FACE}" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="${FACE}"></noscript>`;
-function head({ title, desc, path, og, share, about, week }) {
-  const url = SITE + path, ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: share, url, inLanguage: 'ko', dateModified: week, citation: { '@type': 'WebPage', name: 'GenRank.com', url: about } };
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d3d33">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
-<meta property="og:type" content="website"><meta property="og:title" content="${esc(share)}"><meta property="og:description" content="${esc(og.desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}/og/${og.file}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-${FONTS}<link rel="stylesheet" href="${BASE}style.css?v=${V}"><link rel="icon" href="${BASE}assets/icon.png"><link rel="apple-touch-icon" href="${BASE}assets/icon.png"><link rel="manifest" href="${BASE}app.webmanifest">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head>`;
-}
+const top = (m, week, q) => head(m, { site: SITE, base: BASE, v: V, week, q });
 const foot = `<p class="src">자료 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a> · 만든 곳: <a href="https://www.instagram.com/chongmu_tokki/" rel="noopener">총무토끼</a> · <a href="https://github.com/chongmu-tokki/not-my-choice" rel="noopener">코드</a></p>`;
-// 첫 화면에 붙는 조사 결과 한 장
-const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}</p>${found.best ? `<div class="mini"><span>맛집</span>${doorsHtml(found.best, 'a')}<span>${KINDS[found.best.kind]}</span>${doorsHtml(found.best, 'b')}</div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
+// 첫 화면에 붙는 조사 결과 한 장. 식당마다 문 하나이고, 답변에 ‘룸’이 적힌 곳만 열려 있다
+const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}</p>${found.best ? `<div class="mini"><figure>${doorsSvg(found.best, 'a')}<figcaption>“맛집” <b>룸 ${found.best.count('room')[0]}곳</b></figcaption></figure><figure>${doorsSvg(found.best, 'b')}<figcaption>“${KINDS[found.best.kind]} 맛집” <b>룸 ${found.best.count('room')[1]}곳</b></figcaption></figure></div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
 const SPEAKER = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l6 5V4L7 9H3zm13.2-1.6 1.3-1.5a8 8 0 0 1 0 12.2l-1.3-1.5a6 6 0 0 0 0-9.2zm-2 2.4a3 3 0 0 1 0 4.4z"/></svg>';
 
-function page({ path, region, kind = '', title, desc }) {
-  const n = decide(region, { only: kind, ...USUAL });
-  const share = `${region.name} ${kind ? KINDS[kind] + ' ' : ''}회식 장소 결정 통지서`;
+function page(m, n, kind = '') {
+  const { region } = n, { path } = m;
   const near = links(bySido.get(region.sido).filter((r) => r.slug !== region.slug));
   pages.push({ path, region, kind, n });
-  return `${head({ title, desc, path, share, week: region.week, about: n.empty ? 'https://www.genrank.com' : questionUrl(n.q.slug), og: { file: path === '/' ? 'home' : region.slug + (kind ? '-' + kind : ''), desc: '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' } })}
+  return `${top(m, region.week, n.q)}
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
 <div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.webp" alt="정색한 총무 토끼" width="300" height="496"></div>
 <p class="lead">동네만 알려 주시면 회식 장소 결정 통지서를 써 드립니다. 고른 사람은 없습니다. 세 번째로 불만을 말한 사람이 다음 총무입니다.</p>
@@ -72,6 +62,7 @@ function page({ path, region, kind = '', title, desc }) {
 <div class="right"><div id="doc">${noticeHtml(n, region.week, { base: BASE })}</div>
 <div class="do first" id="first"><p class="now" id="now" aria-live="polite">${n.empty ? '' : `결정: ${esc(n.it.name)}`}</p><button id="air" class="air" type="button">${SPEAKER}방송으로 발표하기</button><button id="send" type="button">단톡방에 보내기</button></div>
 <div class="do"><button id="copy" class="plain" type="button">글 복사</button><button id="save" class="plain" type="button">그림 저장</button><button id="cal" class="plain" type="button">일정</button><a id="map" class="plain" href="${mapUrl(n)}" target="_blank" rel="noopener">지도</a></div>
+<p class="also" id="also">${alsoHtml(region, kind, BASE)}</p>
 <section class="slip" id="slip"><h2>이의 신청서</h2><p>두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.</p><label class="who">신청인 <input id="who" type="text" maxlength="10" autocomplete="off" placeholder="예: 양 주임"></label><div class="why">${Object.entries(REASONS).map(([k, v]) => `<button type="button" data-why="${k}">${v.label}</button>`).join('')}</div><output id="out" aria-live="polite"></output><button type="button" class="undo" id="undo" hidden>처음 통지서로 돌아가기</button></section>
 <section class="ledger" id="book" hidden><h2>회식 대장</h2><p>이 기기에만 적어 둡니다. 지난번에 간 곳은 다음 심사에서 뺍니다.</p><ul id="rows"></ul></section></div></div>
 ${teaser}
@@ -83,9 +74,10 @@ ${foot}</main><dialog id="tv" class="tv" aria-label="사내 방송"><div class="
 }
 
 // 조사 보고서와 규정은 통지서와 같은 종이에 쓴다
-function sheet({ path, title, desc, share, og, org, subject, body }) {
+function sheet(m, org, subject, body) {
+  const { path } = m;
   pages.push({ path, region: { week: meta.week } });
-  return `${head({ title, desc, path, share, week: meta.week, about: 'https://www.genrank.com', og })}
+  return `${top(m, meta.week)}
 <body><main class="board one"><p class="back"><a href="${BASE}">제가 고른 거 아닙니다</a></p><article class="paper report"><header><p class="org">${org}</p><h1>${esc(subject)}</h1></header>
 ${body}
 <p class="sign"><span>회식장소결정위원회<i class="seal" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></i></span></p></article>
@@ -95,23 +87,21 @@ const rulesHtml = () => `<ol class="law">${ARTICLES.map(([name, lines, items], i
 <p class="add"><b>부칙</b> 이 규정은 ${weekLabel(meta.week)}의 측정부터 시행한다. 이 규정으로 심사하니 동네 맛집 1등 ${found.firsts.length}곳 가운데 ${found.out.length}곳이 탈락하였다(<a href="${BASE}report/">조사 보고서</a>).</p>`;
 const mapUrl = (n) => (n.empty ? '#' : `https://map.naver.com/p/search/${encodeURIComponent(`${n.region.name} ${n.it.name}`)}`);
 
+const write = async (m, html) => { await mkdir(OUT + m.path, { recursive: true }); await writeFile(`${OUT}${m.path}index.html`, html); };
 for (const r of regions) {
   await writeFile(`${OUT}/data/${r.slug}.json`, JSON.stringify(r));
   const n = decide(r, USUAL); // 제목의 식당은 그 페이지에 처음 떠 있는 통지서의 식당과 같다
-  const where = r.name;
-  const write = async (path, o) => { const dir = OUT + path; await mkdir(dir, { recursive: true }); await writeFile(`${dir}index.html`, page({ path, region: r, ...o })); };
-  if (!n.empty) await write(`/r/${r.slug}/`, { title: `${where} 회식 장소: ${eun(n.it.name)} 제가 고른 거 아닙니다`, desc: `${where} 회식 장소 결정 통지서. AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 ${iga(n.it.name)} 뽑혔습니다. 측정 ${weekLabel(r.week)}, 출처 GenRank.com.` });
+  if (!n.empty) await write(META.region(n), page(META.region(n), n));
   for (const q of r.qs) {
-    const m = decide(r, { only: q.kind, ...USUAL });
-    if (m.empty || q.kind === 'any') continue;
-    await write(`/r/${r.slug}/${q.kind}/`, { kind: q.kind, title: `${where} ${KINDS[q.kind]} 회식: ${m.it.name} | 제가 고른 거 아닙니다`, desc: `“${q.text}”의 AI 답변 ${q.asked}개 가운데 ${m.it.hits}개에 나온 ${ro(m.it.name)} 정했습니다. ${where} ${KINDS[q.kind]} 회식 장소 결정 통지서.` });
+    const f = decide(r, { only: q.kind, ...USUAL });
+    if (!f.empty && q.kind !== 'any') await write(META.food(f), page(META.food(f), f, q.kind));
   }
 }
-const home = regions.find((r) => r.slug === (meta.home || regions[0].slug)) || regions[0];
-await writeFile(`${OUT}/index.html`, page({ path: '/', region: home, title: '제가 고른 거 아닙니다: 아무도 고르지 않은 회식 장소 결정 통지서', desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 AI 답변을 규정대로 심사해 통지서를 씁니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.' }));
-await mkdir(`${OUT}/report`, { recursive: true }); await mkdir(`${OUT}/rule`, { recursive: true });
-await writeFile(`${OUT}/report/index.html`, sheet({ path: '/report/', title: `회식 장소를 AI에게 물을 때 ‘맛집’이라고 묻지 마십시오 | 제가 고른 거 아닙니다`, desc: headline(found), share: '조사 보고서: ‘맛집’이라고 묻지 마십시오', og: { file: 'report', desc: headline(found) }, org: '회식장소결정위원회 조사 보고', subject: '회식 장소를 물을 때는 ‘맛집’이라고 묻지 마십시오', body: reportHtml(found, meta.week, BASE) }));
-await writeFile(`${OUT}/rule/index.html`, sheet({ path: '/rule/', title: '회식장소 선정 규정 | 제가 고른 거 아닙니다', desc: '웨이팅이 적힌 곳은 탈락, 다음 날 출근하면 2차 불허, 세 번째로 이의를 신청하면 다음 총무. 회식 장소를 정하는 규정 일곱 조입니다.', share: '회식장소 선정 규정', og: { file: 'rule', desc: '세 번째로 이의를 신청한 사람은 다음 총무로 임명한다.' }, org: '우리 팀 회식장소결정위원회', subject: '회식장소 선정 규정', body: rulesHtml() }));
+const first = decide(regions.find((r) => r.slug === (meta.home || regions[0].slug)) || regions[0], USUAL);
+await write(META.home(first), page(META.home(first), first));
+const line = headline(found);
+await write(META.report(line), sheet(META.report(line), '회식장소결정위원회 조사 보고', '회식 장소를 물을 때는 ‘맛집’이라고 묻지 마십시오', reportHtml(found, meta.week, BASE)));
+await write(META.rule(), sheet(META.rule(), '우리 팀 회식장소결정위원회', '회식장소 선정 규정', rulesHtml()));
 await writeFile(`${OUT}/404.html`, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반송된 통지서</title><link rel="stylesheet" href="${BASE}style.css?v=${V}"><main class="board"><div class="paper"><p class="org">반송</p><p>이 주소로는 통지서를 보낸 적이 없습니다. <a href="${BASE}">처음으로 돌아가 동네를 골라 주십시오.</a></p></div></main></html>`);
 // 홈 화면에 놓고 쓸 수 있게 한다
 await writeFile(`${OUT}/app.webmanifest`, JSON.stringify({ name: '제가 고른 거 아닙니다', short_name: '회식 통지서', lang: 'ko', start_url: BASE, scope: BASE, display: 'standalone', background_color: '#1d3d33', theme_color: '#1d3d33', icons: [['icon', '180x180'], ['icon-512', '512x512']].map(([f, sizes]) => ({ src: `${BASE}assets/${f}.png`, sizes, type: 'image/png' })) }));

@@ -6,7 +6,7 @@ import { native, letterScript, script, spokenTime } from '../src/broadcast.mjs';
 import { ics } from '../src/calendar.mjs';
 import * as ledger from '../src/ledger.mjs';
 import { decide } from '../src/notice.mjs';
-import { headline, reportHtml, survey } from '../src/report.mjs';
+import { doorsSvg, headline, reportHtml, survey } from '../src/report.mjs';
 
 const it = (name, hits, words = {}, also = []) => ({ id: name, name, hits, rank: 1, voters: 6, words, also });
 const q = (kind, list, slug = `places-dining-${kind}--x`) => ({ slug, text: `강남 ${{ any: '', korean: '한식 ' }[kind]}맛집 추천해 줘`, kind, asked: 24, services: 6, list });
@@ -69,11 +69,15 @@ test('회식 대장', () => {
 });
 
 test('보고서는 센 대로만 적는다', () => {
+  // 동네 여섯 곳. ‘맛집’ 답변에는 식당이 둘씩(룸 0곳), ‘한식 맛집’ 답변에는 하나씩(룸 5곳) 나온다
   const rs = Array.from({ length: 6 }, (_, i) => region(`동네${i}`, [q('any', [it(`맛집${i}`, 12, i < 4 ? { wait: 1 } : {}), it(`둘째${i}`, 6)], `a--${i}`), q('korean', [it(`한식${i}`, 12, i < 5 ? { room: 2 } : {})], `k--${i}`)]));
-  const s = survey(rs); assert.deepEqual([s.best.kind, s.best.n, ...s.best.count('room')], ['korean', 6, 0, 5]); assert.equal(s.firsts.length, 6); assert.equal(s.out.length, 4); assert.deepEqual(s.causes, [{ key: 'wait', short: '줄 서는 집', n: 4 }]);
-  assert.equal(headline(s), '‘맛집’을 ‘한식 맛집’으로 두 글자만 더 썼더니 동네 6곳 가운데 6곳의 1등이 바뀌고, 답변에 룸이 적힌 1등은 0곳에서 5곳이 됐습니다.');
-  const h = reportHtml(s, '2026-12-27', '/'); assert.equal((h.match(/class="door open"/g) || []).length, 5); assert.equal((h.match(/class="door"/g) || []).length, 7);
+  const s = survey(rs); assert.deepEqual([s.best.kind, s.best.n, s.best.size, s.best.count('room')], ['korean', 6, [12, 6], [0, 5]]); assert.equal(s.firsts.length, 6); assert.equal(s.out.length, 4); assert.deepEqual(s.causes, [{ key: 'wait', short: '줄 서는 집', n: 4 }]);
+  assert.equal(headline(s), '같은 동네 6곳에서 AI에게 ‘맛집’을 물으니 룸이 적힌 식당은 12곳 가운데 0곳, 두 글자를 더 붙여 ‘한식 맛집’을 물으니 6곳 가운데 5곳이었습니다.');
+  const h = reportHtml(s, '2026-12-27', '/'); assert.equal((h.match(/class="door open"/g) || []).length, 5, '룸이 적힌 식당만 문이 열린다'); assert.equal((h.match(/class="door"/g) || []).length, 13); assert.equal((h.match(/class="five"/g) || []).length, 12, '묶음은 동네마다 하나씩, 질문이 둘');
+  const svg = doorsSvg(s.best, 'b'); assert.equal((svg.match(/class="lit" d="([^"]*)"/)[1].match(/M/g) || []).length, 5); assert.ok(svg.includes('식당 6곳 가운데 5곳에 룸이 적힘'));
   assert.ok(h.includes('/q/k--3') && h.includes('GenRank.com의 발표가 아닙니다')); assert.ok(!h.includes('바뀐 동네'));
+  assert.ok(h.includes('말을 아낀 것은 아닙니다') && h.includes('(4곳과 0곳)'));
+  rs.forEach((r) => { r.qs[1].list[0].words.wait = 1; }); assert.ok(!reportHtml(survey(rs), '2026-12-27', '/').includes('말을 아낀 것은 아닙니다'), '웨이팅도 ‘맛집’ 쪽이 적으면 그 말을 쓰지 않는다');
   rs[0].prev = { week: '2026-12-20', qs: [q('any', [it('작년집', 20)], 'a--0')] }; rs[1].prev = { week: '2026-12-20', qs: rs[1].qs };
   const t = survey(rs); assert.equal(t.seen, 2); assert.deepEqual(t.moved.map((m) => [m.region.slug, m.from.it.name]), [['동네0', '작년집']]); assert.ok(reportHtml(t, '2026-12-27', '/').includes('회식 장소가 바뀐 동네 1곳'));
 });

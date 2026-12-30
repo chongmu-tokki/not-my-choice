@@ -1,3 +1,6 @@
+/* 휴대폰 화면이 기본이고, 넓은 화면은 @media (min-width:900px)에서 두 칸으로 넓힌다.
+   320~430px에서 지키는 것: 옆으로 밀리지 않는다, 글자는 13px보다 작지 않다, 누르는 단추는 44px보다 낮지 않다.
+   scripts/phone.mjs 가 다섯 폭에서 다시 잰다. 페이지마다 다는 viewport는 src/head.mjs 에 있다. */
 :root{--cover:#1d3d33;--cover2:#16302a;--foil:#d9b765;--paper:#fdfcf8;--ink:#1b1b1a;--rule:#8d8a82;--seal:#c8281e;--memo:#ffe58a;--pencil:#2f4fa8}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -7,6 +10,18 @@ a{color:inherit}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--foil);outline-offset:2px}
 .board{max-width:1120px;margin:0 auto;padding:20px 18px 56px}
+/* 휴대폰: 결정된 식당과 단추 두 개가 화면 아래에 붙어 엄지로 닿는다. 아이폰 아래 막대만큼 비켜선다 */
+@media (max-width:899px){
+.do.first{position:sticky;bottom:0;z-index:3;margin:0 -18px;padding:14px 18px calc(12px + env(safe-area-inset-bottom));background:var(--cover)}
+.do.first+.do{margin-top:0}
+.first button{flex:1 0 auto}
+}
+/* 넓은 화면: 왼쪽에 묻는 칸, 오른쪽에 통지서 */
+@media (min-width:900px){
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 56px;align-items:start}
+.left{position:sticky;top:44px}
+.do.first{margin:0}
+}
 .top{display:flex;gap:10px;align-items:flex-end;justify-content:space-between}
 h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil);letter-spacing:-.02em}
 .lead{margin:10px 0 0;max-width:27em;color:#e3dfd2}
@@ -52,11 +67,9 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .paper.none{min-height:220px}
 .do{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0}
 .do button,.do a{display:inline-flex;align-items:center;min-height:50px;padding:0 18px;border:0;background:var(--foil);color:#1c1a12;font-weight:700;text-decoration:none;cursor:pointer}
-.first{position:sticky;bottom:0;z-index:3;margin:0 -18px;padding:14px 18px calc(12px + env(safe-area-inset-bottom));background:var(--cover)}
-.first+.do{margin-top:0}
 .now{flex:1 0 100%;margin:0;font:800 clamp(17px,5.4vw,20px)/1.3 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now:empty{display:none}
-.first button{flex:1 0 auto;justify-content:center}
+.first button{justify-content:center}
 .do .plain{min-height:46px;padding:0 14px;background:transparent;color:#f3efe4;box-shadow:inset 0 0 0 1.5px rgba(243,239,228,.55)}
 .slip{margin:30px 0 0;padding:18px 18px 20px;background:#f6d9d3;color:var(--ink)}
 .slip h2{margin:0 0 2px;font:800 21px/1.4 "Nanum Myeongjo","AppleMyungjo","Batang",serif}
@@ -90,14 +103,20 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .teaser{margin:44px 0 0;padding:20px 0 6px;border-top:3px double var(--foil)}
 .teaser p{margin:0 0 12px;max-width:36em;font-size:18px}
 .teaser a{text-underline-offset:4px}
-.mini{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:start;margin:0 0 16px;max-width:640px}
-.mini span{padding-top:4px;font-weight:700;color:var(--foil)}
-.doors{display:flex;flex-wrap:wrap;gap:5px}
-.door{position:relative;width:19px;height:29px;background:#122a23;box-shadow:inset 0 0 0 1.5px #6f8a7d}
-.door::after{content:"";position:absolute;right:4px;top:14px;width:3px;height:3px;border-radius:50%;background:#6f8a7d}
-.door.open{background:#ffd66b;box-shadow:inset 0 0 0 1.5px #ffd66b}
-.door.open::after{right:-1px;top:-1px;width:9px;height:31px;border-radius:0;background:#a8802d;transform:skewY(-18deg);transform-origin:100% 0}
-.door:hover,.door:focus-visible{outline:2px solid var(--memo);outline-offset:1px}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 0 16px;max-width:620px}
+.mini figure{margin:0}
+.mini svg{display:block;width:100%;height:auto}
+.mini .shut{fill:#0f231d}
+.mini .lit{fill:#ffd66b}
+.mini figcaption{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:8px;color:#dcd8ca}
+.mini b{color:var(--foil)}
+.doors{display:flex;flex-wrap:wrap;gap:3px 5px;margin:0 -2px}
+.five{display:inline-flex;gap:2px;padding:4px 2px}
+.door{width:9px;height:17px;background:#e9e5d9;box-shadow:inset 0 0 0 1px #a39e90}
+.door.open{background:#ffc93c;box-shadow:inset 0 0 0 1px #a8802d}
+.five:hover,.five:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.also{margin:14px 0 0;color:#dcd8ca}
+.also a{display:inline-block;margin:0 0 0 10px;padding:9px 2px;text-underline-offset:4px;text-decoration-color:rgba(217,183,101,.7)}
 .how{margin:44px 0 0;color:#dcd8ca}
 .how h2,.near h2{margin:0 0 8px;font:800 20px/1.4 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil)}
 .how p{margin:0 0 10px;max-width:44em}
@@ -118,10 +137,6 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .report .find{padding:24px 0 10px;border-bottom:1px solid var(--rule)}
 .report p{margin:0 0 12px}
 .report .small{font-size:14.5px;color:#5b574f}
-.report .door{background:#e9e5d9;box-shadow:inset 0 0 0 1.5px #a39e90}
-.report .door::after{background:#a39e90}
-.report .door.open{background:#ffcf4d;box-shadow:inset 0 0 0 1.5px #a8802d}
-.report .door.open::after{background:#8a6618}
 .ask2{display:grid;gap:18px;margin:16px 0 12px}
 .ask2 figure{margin:0}
 .ask2 figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 8px}
@@ -129,7 +144,7 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .report table{width:100%;margin:14px 0 18px;border-collapse:collapse;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .report th,.report td{padding:8px 6px;border-top:1px solid #cfcabb;text-align:left;font-weight:400}
 .report thead th{border-top:0;font-weight:800}
-.report td{white-space:nowrap}
+.report caption{padding:0 0 6px;text-align:left;font-weight:800}
 .tally{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0 0 14px;padding:0;list-style:none}
 .tally b{margin-right:6px;font-size:28px}
 .report summary{min-height:44px;padding:8px 0;cursor:pointer;font-weight:800}
@@ -169,13 +184,8 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .note.on{opacity:1}
 @media (min-width:900px){
 .board{padding:44px 28px 80px}
-.first{position:static;margin:0;padding:0}
-.first+.do{margin-top:22px}
 .now{margin:0 0 4px;font-size:23px}
 .ask{font-size:19px;margin:22px 0 20px}
-.first button{flex:none}
-.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 56px;align-items:start}
-.left{position:sticky;top:44px}
 .rabbit{width:168px;margin:-70px 0 -6px 0}
 h1{font-size:46px;white-space:nowrap}
 .paper{padding:40px 42px 24px;font-size:17px}

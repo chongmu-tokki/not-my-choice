@@ -1,8 +1,9 @@
-import { chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, REASONS, weekLabel } from './notice.mjs';
+import { alsoHtml, chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, REASONS, weekLabel } from './notice.mjs';
 import { letterScript, play, script } from './broadcast.mjs';
 import { ics } from './calendar.mjs';
 import { paintLetter, paintNotice } from './paint.mjs';
 import * as ledger from './ledger.mjs';
+import { behind, brokenHtml, LATE, late, NO_COPY, PATIENCE, waitingHtml } from './trouble.mjs';
 
 const $ = (id) => document.getElementById(id);
 const boot = JSON.parse($('state').textContent);
@@ -55,6 +56,7 @@ function draw(stamp) {
   $('doc').innerHTML = letter ? letterHtml(st.by[MAX_APPEAL], region, { base: boot.base }) : noticeHtml(now, now.kept ? st.week : region.week, { base: boot.base });
   $('doc').className = stamp && !now.empty ? 'stamp' : '';
   $('how').innerHTML = howHtml(region, $('k').value, boot.base);
+  $('also').innerHTML = alsoHtml(region, $('k').value, boot.base);
   if (!now.empty) $('map').href = `https://map.naver.com/p/search/${encodeURIComponent(`${region.name} ${now.it.name}`)}`;
   for (const b of ['air', 'send', 'copy', 'save']) $(b).disabled = now.empty;
   $('cal').hidden = $('map').hidden = now.empty || letter;
@@ -67,20 +69,20 @@ function draw(stamp) {
 
 // 새 자료를 받지 못했으면 화면에서 알린다. API가 멈추면 사이트는 마지막 자료로 남기 때문이다.
 function stale(region) {
-  if (region.week < boot.week) return `${region.name}은(는) 아직 ${weekLabel(region.week)} 자료입니다. 하루에 물을 수 있는 횟수를 다 써서, 다음 날 아침에 다시 받습니다.`;
-  return Date.now() - Date.parse(region.week) > 16 * 864e5 ? `새 자료가 늦어지고 있습니다. 지금은 마지막으로 받은 ${weekLabel(region.week)} 자료로 정합니다.` : '';
+  if (region.week < boot.week) return behind(region.name, weekLabel(region.week));
+  return Date.now() - Date.parse(region.week) > LATE * 864e5 ? late(weekLabel(region.week)) : '';
 }
 
 async function pick(slug) {
   forget(); $('out').textContent = '';
   if (!cache.has(slug)) {
-    $('doc').innerHTML = '<div class="paper none"><h2>통지서를 가져오는 중입니다</h2><p>잠시만 기다려 주십시오.</p></div>';
+    $('doc').innerHTML = waitingHtml();
     try {
-      const res = await fetch(`${boot.base}data/${slug}.json`, { signal: AbortSignal.timeout(9000) });
+      const res = await fetch(`${boot.base}data/${slug}.json`, { signal: AbortSignal.timeout(PATIENCE) });
       if (!res.ok) throw new Error(String(res.status));
       cache.set(slug, await res.json());
     } catch {
-      $('doc').innerHTML = '<div class="paper none"><h2>통지서가 오다가 멈췄습니다</h2><p>인터넷 연결을 확인하고 다시 눌러 주십시오. 총무 잘못은 아닙니다.</p><p><button type="button" id="again">다시 가져오기</button></p></div>';
+      $('doc').innerHTML = brokenHtml();
       $('again').onclick = () => pick(slug);
       return;
     }
@@ -119,7 +121,7 @@ async function copy() {
   const text = message();
   try { await navigator.clipboard.writeText(text); say('복사했습니다. 단톡방에 붙여 넣고 폰을 내려놓으십시오.'); } catch {
     const a = document.createElement('textarea'); a.value = text; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove();
-    say(ok ? '복사했습니다.' : '복사가 막혀 있습니다. 통지서 그림을 저장해 보내 주십시오.');
+    say(ok ? '복사했습니다.' : NO_COPY);
   }
   record();
 }
