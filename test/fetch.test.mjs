@@ -19,6 +19,7 @@ test('받아서 페이지까지 만든다', async (t) => {
   assert.deepEqual((await json(dir, 'data/meta.json')).regions, [{ slug: 'seoul-gangnam' }, { slug: 'busan' }]);
   const g = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(g.sido, '서울'); assert.equal(g.name, '강남'); assert.equal(g.area, '강남구'); assert.equal(g.cafe.list[0].name, '견본커피'); assert.equal(g.qs.length, 3);
   const n = api.log.length; const b = await go('fetch.mjs', env); assert.match(b.stdout, /바뀜 false/); assert.equal(api.log.length, n + 1, '같은 주면 한 번만 묻는다');
+  const past = await json(dir, 'data/history.json'); assert.equal(past.week, '2026-12-27'); assert.deepEqual(past.regions.busan.map(([w, n]) => `${w} ${n}`), ['2026-11-29 예시집', '2026-12-06 예시집', '2026-12-13 견본네', '2026-12-20 견본네', '2026-12-27 견본네'], '주마다 여러 AI를 합친 1등만 남긴다');
 
   await go('build.mjs', { ...env, SITE_URL: 'https://example.test/notice' });
   const files = await readdir(join(dir, 'dist'), { recursive: true });
@@ -52,7 +53,7 @@ test('횟수를 다 쓰면 받은 데까지만 새로 쓴다', async (t) => {
 test('떠 있는 사이트의 자료를 다시 쓴다', async (t) => {
   const api = await fakeApi(); t.after(api.close);
   const dir = await mkdtemp(join(tmpdir(), 'notice-')); await go('fetch.mjs', { GENRANK_API: api.url, DATA_DIR: join(dir, 'a'), SITE_URL: '' });
-  const site = createServer(async (q, s) => { const f = q.url.replace('/data/', ''); try { s.end(await readFile(join(dir, 'a', f === 'meta.json' ? f : `regions/${f}`))); } catch { s.statusCode = 404; s.end(); } });
+  const site = createServer(async (q, s) => { const f = q.url.replace('/data/', ''); try { s.end(await readFile(join(dir, 'a', /^(meta|history)/.test(f) ? f : `regions/${f}`))); } catch { s.statusCode = 404; s.end(); } });
   await new Promise((r) => site.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => site.close(r)));
   const n = api.log.length;
   const b = await go('fetch.mjs', { GENRANK_API: api.url, DATA_DIR: join(dir, 'b'), SITE_URL: `http://127.0.0.1:${site.address().port}` });

@@ -44,8 +44,27 @@ async function restore() {
     const meta = await get('meta.json');
     for (let i = 0; i < meta.regions.length; i += 10) await Promise.all(meta.regions.slice(i, i + 10).map(async ({ slug }) => save(`regions/${slug}.json`, await get(`${slug}.json`))));
     await save('meta.json', meta);
+    try { await save('history.json', await get('history.json')); } catch { /* 지난 기록이 아직 없던 때의 사이트 */ }
     console.log(`떠 있는 사이트에서 ${meta.regions.length}곳을 가져왔다 (${meta.week})`);
   } catch (e) { console.log(`떠 있는 사이트에는 자료가 없다 (${e.message})`); }
+}
+
+// 동네마다 “맛집 추천해 줘” 1등이 주마다 누구였는지 받는다. 주가 바뀔 때 한 번만, 동네 하나에 한 번 묻는다.
+async function past(slugs, week) {
+  const old = await local('history.json');
+  if (old?.week === week) return false;
+  const out = {};
+  try {
+    for (const slug of slugs) {
+      const h = await api(`/questions/places-dining--${slug}/history`, { region_id: slug, weeks: 26 });
+      const names = new Map(h.entities.map((e) => [e.id, e.name]));
+      const tops = h.points.filter((p) => p.model_id === null && p.rank === 1 && names.has(p.entity_id)).map((p) => [p.week_start.slice(0, 10), names.get(p.entity_id)]);
+      if (tops.length) out[slug] = tops.sort((a, b) => a[0].localeCompare(b[0]));
+    }
+  } catch (e) { if (!(e instanceof Quota)) throw e; console.log(`${e.message}. 지난 기록은 다음에 받는다`); return false; }
+  await save('history.json', { week, regions: out });
+  console.log(`지난 기록: 동네 ${Object.keys(out).length}곳, 주 ${new Set(Object.values(out).flat().map(([w]) => w)).size}개`);
+  return true;
 }
 
 async function done(changed) {
@@ -63,7 +82,7 @@ async function main() {
   const { runs } = await api('/runs', { scope: 'regional', weeks: 4 });
   const week = runs.filter((r) => r.status === 'completed').map((r) => r.week_start.slice(0, 10)).sort().pop();
   if (!week) throw new Error('끝난 측정이 없다');
-  if (before?.week === week && !before.partial && !process.env.FORCE) return done(false);
+  if (before?.week === week && !before.partial && !process.env.FORCE) return done(await past(before.regions.map((r) => r.slug), week));
 
   const { regions } = await api('/regions');
   const byId = new Map(regions.map((r) => [r.id, r]));
@@ -91,6 +110,7 @@ async function main() {
   const home = list.some((r) => r.slug === 'seoul-gangnam') ? 'seoul-gangnam' : list[0].slug;
   await save('meta.json', { week, home, regions: list, ...(partial ? { partial } : {}) });
   console.log(`${week} 주, 동네 ${list.length}곳`);
+  if (!partial) await past(list.map((r) => r.slug), week);
   return done(true);
 }
 try { await main(); } catch (e) {

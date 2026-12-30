@@ -119,4 +119,5 @@ const cards = pages.filter((p) => p.n && p.path !== '/').map((p) => ({ file: `${
 cards.push({ file: 'report', title: '‘맛집’이라고', sub: '묻지 마십시오', week: weekLabel(meta.week) }, { file: 'rule', title: '회식장소', sub: '선정 규정', week: weekLabel(meta.week) });
 await writeFile(`${OUT}/og.json`, JSON.stringify(cards));
 await writeFile(`${OUT}/data/meta.json`, JSON.stringify(meta));
+if (existsSync(`${DATA}/history.json`)) await cp(`${DATA}/history.json`, `${OUT}/data/history.json`);
 console.log(`동네 ${regions.length}곳, 페이지 ${pages.length}개, 측정 ${meta.week}`);
