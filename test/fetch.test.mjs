@@ -19,8 +19,6 @@ test('받아서 페이지까지 만든다', async (t) => {
   assert.deepEqual((await json(dir, 'data/meta.json')).regions, [{ slug: 'seoul-gangnam' }, { slug: 'busan' }]);
   const g = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(g.sido, '서울'); assert.equal(g.name, '강남'); assert.equal(g.area, '강남구'); assert.equal(g.cafe.list[0].name, '견본커피'); assert.equal(g.qs.length, 3);
   const n = api.log.length; const b = await go('fetch.mjs', env); assert.match(b.stdout, /바뀜 false/); assert.equal(api.log.length, n + 1, '같은 주면 한 번만 묻는다');
-  const past = await json(dir, 'data/history.json'); assert.equal(past.week, '2026-12-27'); assert.equal(past.models.a, '견본 AI a');
-  assert.deepEqual(past.regions.busan, { '2026-12-13': { a: null, b: '견본네', c: '견본네', d: '견본네', e: '표본 식당', f: '표본 식당' }, '2026-12-20': { a: '견본네', b: '견본네', c: '견본네', d: '견본네', e: '예시집', f: null }, '2026-12-27': { a: '견본네', b: '견본네', c: '견본네', d: '견본네', e: '견본네', f: '견본네' } }, 'AI마다 첫 번째로 댄 이름을 주별로 남긴다'); assert.deepEqual(g.qs[0].votes, [['견본 AI b', '견본네'], ['견본 AI c', '견본네'], ['견본 AI d', '견본네'], ['견본 AI e', '표본 식당'], ['견본 AI f', '표본 식당']]);
 
   await go('build.mjs', { ...env, SITE_URL: 'https://example.test/notice' });
   const files = await readdir(join(dir, 'dist'), { recursive: true });
@@ -54,7 +52,7 @@ test('횟수를 다 쓰면 받은 데까지만 새로 쓴다', async (t) => {
 test('떠 있는 사이트의 자료를 다시 쓴다', async (t) => {
   const api = await fakeApi(); t.after(api.close);
   const dir = await mkdtemp(join(tmpdir(), 'notice-')); await go('fetch.mjs', { GENRANK_API: api.url, DATA_DIR: join(dir, 'a'), SITE_URL: '' });
-  const site = createServer(async (q, s) => { const f = q.url.replace('/data/', ''); try { s.end(await readFile(join(dir, 'a', /^(meta|history)/.test(f) ? f : `regions/${f}`))); } catch { s.statusCode = 404; s.end(); } });
+  const site = createServer(async (q, s) => { const f = q.url.replace('/data/', ''); try { s.end(await readFile(join(dir, 'a', f === 'meta.json' ? f : `regions/${f}`))); } catch { s.statusCode = 404; s.end(); } });
   await new Promise((r) => site.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => site.close(r)));
   const n = api.log.length;
   const b = await go('fetch.mjs', { GENRANK_API: api.url, DATA_DIR: join(dir, 'b'), SITE_URL: `http://127.0.0.1:${site.address().port}` });

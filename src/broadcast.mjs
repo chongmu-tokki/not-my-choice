@@ -1,6 +1,6 @@
 // 총무 대신 휴대폰이 발표한다. 차임벨은 그 자리에서 만들고, 말은 기기에 든 한국어 목소리가 읽는다.
 // 목소리가 없는 기기에서는 글자만 차례로 띄운다.
-import { vote, where } from './notice.mjs';
+import { where, won } from './notice.mjs';
 
 const TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
 const ONES = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
@@ -28,12 +28,13 @@ export function script(n, team = '우리 팀') {
   L.push({ show: `${team} 회식 장소가 ${n.step ? '다시 ' : ''}정해졌습니다.` });
   if (at) L.push({ show: at });
   L.push({ show: `장소는`, say: '장소는.' }, { show: name, say: `${name}. ${name}입니다.`, big: true, sub: where(n.region) });
-  const v = vote(n.q);
-  L.push(n.none ? { show: '모두 심사에서 탈락하여 가장 많이 나온 곳으로 정했습니다.' } : v && v.k > 1 ? { show: `AI 위원 ${native(v.n)} 명이 ${native(v.k)} 곳을 대서, 규정 심사로 정했습니다.`, say: `에이아이 위원 ${native(v.n)} 명이 ${native(v.k)} 곳을 대서, 규정 심사로 정했습니다.` } : { show: `AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나왔고 규정 심사도 통과했습니다.`, say: `에이아이 답변 ${native(n.q.asked)} 개 가운데 ${native(n.it.hits)} 개에 나왔고, 규정 심사도 통과했습니다.` });
+  L.push({ show: `AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나왔고 규정 심사도 통과했습니다.`, say: `에이아이 답변 ${native(n.q.asked)} 개 가운데 ${native(n.it.hits)} 개에 나왔고, 규정 심사도 통과했습니다.` });
+  if (n.fare) L.push({ show: `예산은 한 사람 ${won(n.cap)}원까지입니다. ${n.fare.short}.` });
   if (n.next) L.push(n.next.off ? { show: '다음 날은 쉬는 날이라 2차를 허가합니다. 가실 분만 가십시오.', say: '다음 날은 쉬는 날이라 이차를 허가합니다. 가실 분만 가십시오.' } : { show: '다음 날은 출근하는 날이라 2차는 없습니다.', say: '다음 날은 출근하는 날이라 이차는 없습니다.' });
   L.push({ show: '총무는 이 결정에 관여하지 않았습니다.' });
   L.push({ show: '이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' });
   L.push({ show: '이상입니다.' });
+  if (n.none) L[L.findIndex((x) => /심사도/.test(x.show))] = { show: `모두 심사에서 탈락하여 가장 많이 나온 곳으로 정했습니다.` };
   return L;
 }
 

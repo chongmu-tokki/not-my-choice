@@ -1,5 +1,6 @@
 // 통지서의 내용을 정하고 글로 만든다. 서버(빌드)와 화면이 같은 함수를 쓴다.
 import { BIG, examine, nextDay, plain, roomy, tag } from './rule.mjs';
+import { FARE, fare } from './fare.mjs';
 
 export const KINDS = { korean: '한식', chinese: '중식', japanese: '일식', western: '양식', any: '맛집' };
 
@@ -81,9 +82,7 @@ export function dateLine(iso) {
 }
 
 const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
-export const count = (n, unit) => `${COUNT[n] || n} ${unit}`;
-export const services = (n) => count(n, '곳');
-const people = (n) => count(n, '명');
+export const services = (n) => (COUNT[n] || n) + ' 곳';
 
 // 지난주 자료(prev)를 지금 자료처럼 꺼낸다. 새 주가 끝나면 받아 온 자료 옆에 한 주 전 것을 같이 둔다.
 export const lastWeek = (r) => (r.prev ? { ...r, ...r.prev, prev: null } : null);
@@ -122,7 +121,7 @@ export function decide(region, opt = {}) {
     kind: KINDS[q.kind] || '식당', notes: notes.slice(0, 3),
     why: `AI ${services(q.services)}에 네 주 동안 물은 답변 ${q.asked}개 가운데 ${it.hits}개에 이름이 나왔습니다.`,
     order: kept ? `${weekLabel(opt.week)} 자료로 정해 이미 통지한 곳입니다. 새 자료가 나왔지만 장소는 바꾸지 않습니다.` : !order.length ? '심사에서 모두 탈락하여 가장 많이 나온 곳으로 정했습니다.' : step ? `이의 신청을 받아들여 ${step === 1 ? '그다음' : '그 다음다음'} 차례로 다시 정했습니다.` : now.no === 1 ? '가장 많이 나온 이름이고, 심사에도 걸리지 않았습니다.' : (opt.people || 0) >= BIG && roomy(it) ? '통과한 곳 가운데 답변에 ‘룸’이나 ‘단체’가 적힌 첫 번째 곳입니다.' : '많이 나온 차례로 심사해서 처음 통과한 곳입니다.',
-    when: dateLine(opt.when), next: nextDay(opt.when), people: opt.people || 0, cap: opt.cap || 0, none: !order.length, moved
+    when: dateLine(opt.when), next: nextDay(opt.when), people: opt.people || 0, cap: opt.cap || 0, fare: fare(region.sido, opt.cap, q.kind), none: !order.length, moved
   };
 }
 
@@ -138,7 +137,8 @@ export function chatText(n, week, url) {
   const L = [`[회식 장소 ${n.step ? '재결정' : '결정'} 통지]`];
   if (n.when) L.push(`일시: ${n.when}`);
   L.push(`장소: ${n.it.name} (${where(n.region)}, ${n.kind})`);
-  if (n.people) L.push(`인원: ${n.people}명${n.cap ? `, 한 사람 ${won(n.cap)}원까지` : ''}`);
+  if (n.people) L.push(`인원: ${n.people}명`);
+  if (n.cap) L.push(`예산: 한 사람 ${won(n.cap)}원까지${n.fare ? ` (${n.fare.short})` : ''}`);
   if (n.next && !n.next.off) L.push('2차: 없음 (다음 날 출근)');
   else if (n.cafe) L.push(`2차(가실 분만): ${n.cafe.name}`);
   for (const a of appeals(n.opt).slice(0, n.step)) L.push(`이의 신청: ${a.who} (${a.why})`);
@@ -146,18 +146,6 @@ export function chatText(n, week, url) {
   L.push('제가 고른 거 아닙니다.');
   if (url) L.push(`통지서 보기, 이의 신청: ${url}`);
   return L.join('\n');
-}
-
-// 표결: 이번 주에 AI 하나하나가 첫 번째로 댄 이름을 표로 본다
-export function vote(q) {
-  const v = q.votes || []; if (v.length < 2) return null;
-  const tally = new Map();
-  for (const [who, name] of v) { const e = tally.get(plain(name)) || { name, who: [] }; e.who.push(who); tally.set(plain(name), e); }
-  const rows = [...tally.values()].sort((a, b) => b.who.length - a.who.length), n = v.length, k = rows.length, top = rows[0].who.length;
-  const line = k === 1 ? `위원 ${people(n)}이 모두 같은 곳을 댔습니다. 만장일치는 드뭅니다.`
-    : k === n ? `위원 ${people(n)}이 저마다 다른 ${services(k)}을 댔습니다. 회의로는 안 됩니다.`
-    : `위원 ${people(n)}이 ${services(k)}을 댔습니다. ${rows[1].who.length === top ? `가장 많은 표도 ${COUNT[top]} 표뿐입니다.` : `가장 많은 표는 ${rows[0].name} ${COUNT[top]} 표입니다.`}`;
-  return { n, k, rows, line };
 }
 
 const ask = (q, text = q.text) => `<a href="${questionUrl(q.slug)}" rel="noopener">${esc(text)}</a>`;
@@ -178,11 +166,9 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' }
   const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind}</span><span>${ask(n.q, `GenRank.com 답변 ${n.q.asked}개 가운데 ${n.it.hits}개`)}에 나온 곳</span></dd></div>`];
   if (n.when) rows.push(`<div class="row"><dt>일시</dt><dd>${n.when}</dd></div>`);
   if (n.people) rows.push(`<div class="row"><dt>인원</dt><dd>${n.people}명</dd></div>`);
-  if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지</dd></div>`);
+  if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지${n.fare ? `<span class="fare">${n.fare.basis}(<a href="${FARE.url}" rel="noopener">${FARE.from} ${FARE.month}</a>). ${n.fare.says}</span>` : ''}</dd></div>`);
   li.push(`<li>위 규정에 따라 회식 장소를 아래와 같이 ${n.step ? '다시 ' : ''}정하였기에 통지합니다.<dl>${rows.join('')}</dl></li>`);
   if (n.step) li.push(`<li>이의 신청<ul>${appeals(n.opt).slice(0, n.step).map((a) => `<li>${esc(a.who)}: ${esc(a.why)}. 받아들임.</li>`).join('') || '<li>받아들임.</li>'}</ul></li>`);
-  const v = vote(n.q);
-  if (v) li.push(`<li>표결(AI 위원이 첫 번째로 댄 곳): ${esc(v.line)}<details class="vote"><summary>위원별로 보기</summary><ul>${v.rows.map((r) => `<li><em>${esc(r.name)}</em> ${esc(r.who.join(', '))}</li>`).join('')}</ul><p>${ask(n.q, `GenRank.com에서 “${n.q.text}” 답변 읽기`)}</p></details></li>`);
   li.push(`<li>정한 이유: ${n.order}</li>`);
   li.push(logHtml(n));
   if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`);
@@ -205,7 +191,7 @@ export function letterHtml(who, region, { base = '/' } = {}) {
   return `<article class="paper letter" aria-label="총무 임명장"><p class="org big">임 명 장</p>
 <dl class="to"><div><dt>성명</dt><dd>${esc(who || '세 번째 신청인')}</dd></div><div><dt>직책</dt><dd>다음 회식 총무</dd></div></dl>
 <p>위 사람은 ${esc(region.name)} 회식 장소에 세 번째로 이의를 신청하였으므로 <a href="${base}rule/">회식장소 선정 규정</a> 제6조에 따라 다음 회식 총무로 임명합니다.</p>
-<p>다음 장소는 직접 고르시기 바랍니다. 거절은 이의 신청으로 보지 않습니다.</p>
+<p>다음 장소는 직접 고르시기 바랍니다. 거절은 이의 신청으로 보지 않습니다. 고르기 어려우면 <a href="${base}">통지서에 맡기십시오</a>.</p>
 <p class="sign"><span>회식장소결정위원회<i class="seal" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></i></span></p></article>`;
 }
 

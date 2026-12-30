@@ -27,9 +27,10 @@ export function paintNotice(n, week) {
   let Y = 350; put('규정에 따라 회식 장소를 아래와 같이 정하였기에 통지합니다.', 80, Y, 31); Y += 106;
   put(n.it.name, 80, Y, fit(n.it.name, 84, W - 170), { bold: true }); Y += 52; put(`${where(n.region)} · ${n.kind}`, 80, Y, 30, { color: SOFT }); Y += 58;
   for (const [k, v] of [['일시', n.when], ['인원', n.people && `${n.people}명`], ['예산', n.cap && `한 사람 ${won(n.cap)}원까지`]]) if (v) { put(k, 80, Y, 31); put(v, 180, Y, 31, { bold: true }); Y += 48; }
+  if (n.fare) for (const l of wrap(`${n.fare.basis}. ${n.fare.says}`, 25, W - 260)) { put(l, 180, Y - 6, 25, { color: SOFT }); Y += 36; }
   Y += 20;
-  const out = n.log.filter((r) => r.state === '탈락'), body = [`이유: ${n.why}`];
-  if (out.length) body.push(`심사: ${out[0].name} 탈락 (${out[0].text})${out.length > 1 ? `. 그 밖에 ${out.length - 1}곳 탈락` : ''}`);
+  const out = n.log.filter((r) => r.state === '탈락'), body = [`이유: AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 이름이 나옴`];
+  if (out.length) body.push(n.step ? `심사: ${out.length}곳 탈락` : `심사: ${out[0].name} 탈락 (${out[0].text})${out.length > 1 ? `. 그 밖에 ${out.length - 1}곳 탈락` : ''}`);
   for (const a of appeals(n.opt).slice(0, n.step)) body.push(`이의 신청: ${a.who}, ${a.why}. 받아들임`);
   if (n.next) body.push(n.next.off ? `2차: 허가. ${n.next.label}은 쉬는 날(${n.next.why})` : `2차: 허가하지 않음. ${n.next.label}은 출근하는 날`);
   for (const s of body) { const L = wrap(s, 28, W - 160); if (Y + L.length * 42 > 1070) break; for (const l of L) { put(l, 80, Y, 28); Y += 42; } Y += 10; }

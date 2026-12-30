@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, chatText, dateLine, decide, eun, howHtml, iga, letterHtml, letterText, noticeHtml, ro, vote, where, won } from '../src/notice.mjs';
+import { candidates, chatText, dateLine, decide, eun, howHtml, iga, letterHtml, letterText, noticeHtml, ro, where, won } from '../src/notice.mjs';
+import { fare } from '../src/fare.mjs';
 import { digest, linesAbout } from '../src/digest.mjs';
 import { regionData, nationalNames } from '../src/region.mjs';
 import { tag } from '../src/rule.mjs';
@@ -12,16 +13,6 @@ const slugs = ['places-dining--seoul-gangnam', 'places-dining-korean--seoul-gang
 const region = regionData(REGION, '서울', slugs.map((s) => result(s, W)), nationalNames([result('dining-best-family-gathering', W)]));
 const EVE = { people: 8, when: '2027-01-08T19:00' };
 
-test('표결은 같은 이름을 한데 모으고, 표가 둘은 되어야 연다', () => {
-  const line = (...names) => vote({ votes: names.map((x, i) => [`위원${i}`, x]) })?.line;
-  assert.equal(line('가', '나', '다', '라', '마', '바'), '위원 여섯 명이 저마다 다른 여섯 곳을 댔습니다. 회의로는 안 됩니다.');
-  assert.equal(line('가', '가', '다', '라', '마', '바'), '위원 여섯 명이 다섯 곳을 댔습니다. 가장 많은 표는 가 두 표입니다.');
-  assert.equal(line('가', '가', '나', '나', '마', '바'), '위원 여섯 명이 네 곳을 댔습니다. 가장 많은 표도 두 표뿐입니다.');
-  assert.equal(line('산 청', '산청', '산청'), '위원 세 명이 모두 같은 곳을 댔습니다. 만장일치는 드뭅니다.');
-  assert.equal(line('가'), undefined); assert.equal(vote({}), null);
-  const q = region.qs.find((x) => x.votes), h = noticeHtml(decide(region, EVE), W), without = noticeHtml(decide({ ...region, qs: region.qs.map((x) => ({ ...x, votes: undefined })) }, EVE), W);
-  assert.ok(q, '답변마다 첫 번째 식당을 남긴다'); assert.ok(h.includes('표결(AI 위원이 첫 번째로 댄 곳)')); assert.ok(!without.includes('표결'));
-});
 test('조사는 끝소리를 따른다', () => {
   assert.equal(eun('을지다락'), '을지다락은'); assert.equal(eun('우래옥 강남점(역삼)'), '우래옥 강남점(역삼)은');
   assert.equal(iga('가보자'), '가보자가'); assert.equal(ro('서울'), '서울로'); assert.equal(ro('마포옥'), '마포옥으로');
@@ -100,6 +91,22 @@ test('통지서에 출처와 측정 주가 있고 태그가 새지 않는다', (
   const html = noticeHtml(decide(bad, { ...EVE, cap: 40000, cut: ['zzzzz'], used: ['far'], by: ['<b>나</b>'] }), W);
   assert.ok(!/<img|<b>나/.test(html)); assert.ok(html.includes('&lt;img')); assert.ok(html.includes('출처: <a href="https://www.genrank.com"')); assert.ok(html.includes('측정 12월 27일 주')); assert.ok(html.includes('모두 320,000원'));
   assert.ok(!letterHtml('<i>나</i>', bad).includes('<i>나'));
+});
+test('예산은 그 시도의 외식비와 견준다', () => {
+  const say = (sido, cap, kind) => fare(sido, cap, kind)?.says;
+  assert.equal(fare('서울', 30000).basis, '서울 삼겹살 200g 평균 21,509원');
+  assert.equal(say('서울', 30000), '1인분을 먹으면 8,491원 남습니다. 냉면은 둘이 한 그릇입니다.'); // 냉면 12,692원의 절반은 넘는다
+  assert.equal(say('부산', 30000), '1인분을 먹으면 11,825원 남습니다. 냉면까지는 175원 모자랍니다. 총무가 내지는 않습니다.');
+  assert.equal(say('인천', 30000), '1인분을 먹으면 12,144원 남습니다. 냉면까지 시켜도 61원 남습니다.');
+  assert.equal(say('서울', 20000), '1인분에 1,509원 모자랍니다. 점심을 든든히 드시고 오십시오.');
+  assert.equal(say('서울', 45000), '2인분을 먹으면 1,982원 남습니다. 냉면은 없습니다.');
+  assert.equal(say('서울', 300000), '13인분 값입니다. 배가 먼저 부릅니다.');
+  assert.equal(say('서울', 30000, 'chinese'), '한 사람에 세 그릇 값입니다. 탕수육 소스를 부을지는 규정에 없습니다.');
+  assert.equal(say('서울', 90000, 'chinese'), '한 사람에 11그릇 값입니다. 탕수육 소스를 부을지는 규정에 없습니다.');
+  assert.match(fare('세종', 30000).basis, /^충남\(세종 포함\)/);
+  for (const x of [['서울', 30000, 'japanese'], ['서울', 0], ['', 30000]]) assert.equal(fare(...x), null, '표에 없으면 아무 말도 하지 않는다');
+  const n = decide(region, { ...EVE, cap: 30000, only: 'korean' }), h = noticeHtml(n, W); assert.ok(h.includes('행정안전부 2026년 11월') && h.includes('8,491원')); assert.match(chatText(n, W, ''), /예산: 한 사람 30,000원까지 \(삼겹살 1인분, 냉면은 둘이 한 그릇입니다\)/);
+  assert.ok(!noticeHtml(decide(region, EVE), W).includes('행정안전부'), '예산을 적지 않으면 견주지 않는다');
 });
 test('단톡방 글', () => {
   const t = chatText(decide(region, EVE), W, 'https://x/');

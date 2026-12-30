@@ -2,9 +2,9 @@
 import { mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { decide, esc, eun, howHtml, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, services, weekLabel } from '../src/notice.mjs';
+import { decide, esc, eun, howHtml, iga, kindOptions, KINDS, noticeHtml, questionUrl, REASONS, ro, weekLabel } from '../src/notice.mjs';
 import { SIDO } from '../src/region.mjs';
-import { doorsHtml, headline, reportHtml, roomLine, subject, survey, tallyHtml } from '../src/report.mjs';
+import { doorsHtml, headline, reportHtml, survey } from '../src/report.mjs';
 import { ARTICLES, USUAL } from '../src/rule.mjs';
 
 const SITE = (process.env.SITE_URL || 'http://localhost:8080').replace(/\/$/, '');
@@ -26,7 +26,7 @@ regions.sort((a, b) => (order.get(a.sido) ?? 99) - (order.get(b.sido) ?? 99) || 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(`${OUT}/data`, { recursive: true });
 // 파일 주소에 내용 표시(v)를 붙여, 다시 온 사람이 예전 화면 코드를 섞어 쓰지 않게 한다
-const code = await Promise.all(['style.css', 'rule.mjs', 'notice.mjs', 'broadcast.mjs', 'calendar.mjs', 'ledger.mjs', 'paint.mjs', 'app.mjs'].map(async (f) => [f, await readFile(`src/${f}`, 'utf8')]));
+const code = await Promise.all(['style.css', 'rule.mjs', 'fare.mjs', 'notice.mjs', 'broadcast.mjs', 'calendar.mjs', 'ledger.mjs', 'paint.mjs', 'app.mjs'].map(async (f) => [f, await readFile(`src/${f}`, 'utf8')]));
 const V = createHash('sha256').update(code.map(([, c]) => c).join('')).digest('hex').slice(0, 8);
 for (const [f, c] of code) await writeFile(`${OUT}/${f}`, c.replace(/from '(\.\/[a-z]+\.mjs)'/g, `from '$1?v=${V}'`));
 if (existsSync('assets')) await cp('assets', `${OUT}/assets`, { recursive: true });
@@ -41,8 +41,7 @@ const options = (now) => {
   return [...bySido].map(([s, rs]) => `<optgroup label="${esc(s)}">${rs.map((r) => `<option value="${r.slug}"${r.slug === now ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
 };
 
-const history = existsSync(`${DATA}/history.json`) ? await read(`${DATA}/history.json`) : null;
-const found = survey(regions.filter((r) => ready.has(r.slug)), history);
+const found = survey(regions.filter((r) => ready.has(r.slug)));
 const FACE = 'https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap';
 // 글꼴을 기다리지 않고 글부터 보여 준다
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="${FACE}" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="${FACE}"></noscript>`;
@@ -56,7 +55,7 @@ ${FONTS}<link rel="stylesheet" href="${BASE}style.css?v=${V}"><link rel="icon" h
 }
 const foot = `<p class="src">자료 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a> · 만든 곳: <a href="https://www.instagram.com/chongmu_tokki/" rel="noopener">총무토끼</a> · <a href="https://github.com/chongmu-tokki/not-my-choice" rel="noopener">코드</a></p>`;
 // 첫 화면에 붙는 조사 결과 한 장
-const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}${found.panel ? ' 그래서 규정으로 정합니다.' : ''}</p>${found.panel ? tallyHtml(found.panel) + (found.best ? `<p>${esc(roomLine(found))}</p>` : '') : ''}${found.best ? `<div class="mini"><span>맛집</span>${doorsHtml(found.best, 'a')}<span>${KINDS[found.best.kind]}</span>${doorsHtml(found.best, 'b')}</div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
+const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}</p>${found.best ? `<div class="mini"><span>맛집</span>${doorsHtml(found.best, 'a')}<span>${KINDS[found.best.kind]}</span>${doorsHtml(found.best, 'b')}</div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
 const SPEAKER = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l6 5V4L7 9H3zm13.2-1.6 1.3-1.5a8 8 0 0 1 0 12.2l-1.3-1.5a6 6 0 0 0 0-9.2zm-2 2.4a3 3 0 0 1 0 4.4z"/></svg>';
 
 function page({ path, region, kind = '', title, desc }) {
@@ -64,10 +63,10 @@ function page({ path, region, kind = '', title, desc }) {
   const share = `${region.name} ${kind ? KINDS[kind] + ' ' : ''}회식 장소 결정 통지서`;
   const near = links(bySido.get(region.sido).filter((r) => r.slug !== region.slug));
   pages.push({ path, region, kind, n });
-  return `${head({ title, desc, path, share, week: region.week, about: n.empty ? 'https://www.genrank.com' : questionUrl(n.q.slug), og: { file: region.slug + (kind ? '-' + kind : ''), desc: '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' } })}
+  return `${head({ title, desc, path, share, week: region.week, about: n.empty ? 'https://www.genrank.com' : questionUrl(n.q.slug), og: { file: path === '/' ? 'home' : region.slug + (kind ? '-' + kind : ''), desc: '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' } })}
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
 <div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.webp" alt="정색한 총무 토끼" width="300" height="496"></div>
-<p class="lead">회식 장소를 고르는 곳이 아닙니다. 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 규정대로 정해서 통지서를 써 드립니다.</p>
+<p class="lead">동네만 알려 주시면 회식 장소 결정 통지서를 써 드립니다. 고른 사람은 없습니다. 세 번째로 불만을 말한 사람이 다음 총무입니다.</p>
 <form class="ask" id="ask" onsubmit="return false"><select id="r" aria-label="동네">${options(region.slug)}</select>에서 <input id="n" type="number" inputmode="numeric" min="2" max="99" value="8" aria-label="사람 수">명이 <select id="k" aria-label="음식">${kindOptions(region, kind)}</select> 먹습니다.<br><input id="d" type="datetime-local" aria-label="날짜와 시각">, <span class="nb">한 사람 <input id="cap" type="text" inputmode="numeric" autocomplete="off" value="30,000" aria-label="한 사람 예산">원까지.</span></form>
 <p class="fresh" id="fresh" role="status"></p></div>
 <div class="right"><div id="doc">${noticeHtml(n, region.week, { base: BASE })}</div>
@@ -98,20 +97,20 @@ const mapUrl = (n) => (n.empty ? '#' : `https://map.naver.com/p/search/${encodeU
 
 for (const r of regions) {
   await writeFile(`${OUT}/data/${r.slug}.json`, JSON.stringify(r));
-  const n = decide(r, {});
+  const n = decide(r, USUAL); // 제목의 식당은 그 페이지에 처음 떠 있는 통지서의 식당과 같다
   const where = r.name;
   const write = async (path, o) => { const dir = OUT + path; await mkdir(dir, { recursive: true }); await writeFile(`${dir}index.html`, page({ path, region: r, ...o })); };
   if (!n.empty) await write(`/r/${r.slug}/`, { title: `${where} 회식 장소: ${eun(n.it.name)} 제가 고른 거 아닙니다`, desc: `${where} 회식 장소 결정 통지서. AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 ${iga(n.it.name)} 뽑혔습니다. 측정 ${weekLabel(r.week)}, 출처 GenRank.com.` });
   for (const q of r.qs) {
-    const m = decide(r, { only: q.kind });
+    const m = decide(r, { only: q.kind, ...USUAL });
     if (m.empty || q.kind === 'any') continue;
-    await write(`/r/${r.slug}/${q.kind}/`, { kind: q.kind, title: `${where} ${KINDS[q.kind]} 회식: ${m.it.name} | 제가 고른 거 아닙니다`, desc: `“${q.text}”에 AI ${services(q.services)}이 가장 많이 말한 곳은 ${m.it.name}. ${where} ${KINDS[q.kind]} 회식 결정 통지서를 바로 받습니다.` });
+    await write(`/r/${r.slug}/${q.kind}/`, { kind: q.kind, title: `${where} ${KINDS[q.kind]} 회식: ${m.it.name} | 제가 고른 거 아닙니다`, desc: `“${q.text}”의 AI 답변 ${q.asked}개 가운데 ${m.it.hits}개에 나온 ${ro(m.it.name)} 정했습니다. ${where} ${KINDS[q.kind]} 회식 장소 결정 통지서.` });
   }
 }
 const home = regions.find((r) => r.slug === (meta.home || regions[0].slug)) || regions[0];
 await writeFile(`${OUT}/index.html`, page({ path: '/', region: home, title: '제가 고른 거 아닙니다: 아무도 고르지 않은 회식 장소 결정 통지서', desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 AI 답변을 규정대로 심사해 통지서를 씁니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.' }));
 await mkdir(`${OUT}/report`, { recursive: true }); await mkdir(`${OUT}/rule`, { recursive: true });
-await writeFile(`${OUT}/report/index.html`, sheet({ path: '/report/', title: `${subject(found)} | 제가 고른 거 아닙니다`, desc: headline(found), share: `조사 보고서: ${subject(found)}`, og: { file: 'report', desc: headline(found) }, org: '회식장소결정위원회 조사 보고', subject: subject(found), body: reportHtml(found, meta.week, BASE) }));
+await writeFile(`${OUT}/report/index.html`, sheet({ path: '/report/', title: `회식 장소를 AI에게 물을 때 ‘맛집’이라고 묻지 마십시오 | 제가 고른 거 아닙니다`, desc: headline(found), share: '조사 보고서: ‘맛집’이라고 묻지 마십시오', og: { file: 'report', desc: headline(found) }, org: '회식장소결정위원회 조사 보고', subject: '회식 장소를 물을 때는 ‘맛집’이라고 묻지 마십시오', body: reportHtml(found, meta.week, BASE) }));
 await writeFile(`${OUT}/rule/index.html`, sheet({ path: '/rule/', title: '회식장소 선정 규정 | 제가 고른 거 아닙니다', desc: '웨이팅이 적힌 곳은 탈락, 다음 날 출근하면 2차 불허, 세 번째로 이의를 신청하면 다음 총무. 회식 장소를 정하는 규정 일곱 조입니다.', share: '회식장소 선정 규정', og: { file: 'rule', desc: '세 번째로 이의를 신청한 사람은 다음 총무로 임명한다.' }, org: '우리 팀 회식장소결정위원회', subject: '회식장소 선정 규정', body: rulesHtml() }));
 await writeFile(`${OUT}/404.html`, `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반송된 통지서</title><link rel="stylesheet" href="${BASE}style.css?v=${V}"><main class="board"><div class="paper"><p class="org">반송</p><p>이 주소로는 통지서를 보낸 적이 없습니다. <a href="${BASE}">처음으로 돌아가 동네를 골라 주십시오.</a></p></div></main></html>`);
 // 홈 화면에 놓고 쓸 수 있게 한다
@@ -119,8 +118,7 @@ await writeFile(`${OUT}/app.webmanifest`, JSON.stringify({ name: '제가 고른 
 await writeFile(`${OUT}/robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 await writeFile(`${OUT}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map((p) => `<url><loc>${SITE}${p.path}</loc><lastmod>${p.region.week}</lastmod></url>`).join('')}</urlset>`);
 const cards = pages.filter((p) => p.n && p.path !== '/').map((p) => ({ file: `${p.region.slug}${p.kind ? '-' + p.kind : ''}`, title: `${p.region.name}${p.kind ? ' ' + KINDS[p.kind] : ''} 회식 장소`, sub: '결정 통지서', week: weekLabel(p.region.week) }));
-cards.push({ file: 'report', ...(found.panel ? { title: `${found.panel.votes}번 표결`, sub: `만장일치 ${found.panel.agree}번` } : { title: '‘맛집’이라고', sub: '묻지 마십시오' }), week: weekLabel(meta.week) }, { file: 'rule', title: '회식장소', sub: '선정 규정', week: weekLabel(meta.week) });
+cards.push({ file: 'home', title: '세 번째 불만은', sub: '다음 총무', week: weekLabel(meta.week) }, { file: 'report', title: '‘맛집’이라고', sub: '묻지 마십시오', week: weekLabel(meta.week) }, { file: 'rule', title: '회식장소', sub: '선정 규정', week: weekLabel(meta.week) });
 await writeFile(`${OUT}/og.json`, JSON.stringify(cards));
 await writeFile(`${OUT}/data/meta.json`, JSON.stringify(meta));
-if (existsSync(`${DATA}/history.json`)) await cp(`${DATA}/history.json`, `${OUT}/data/history.json`);
 console.log(`동네 ${regions.length}곳, 페이지 ${pages.length}개, 측정 ${meta.week}`);

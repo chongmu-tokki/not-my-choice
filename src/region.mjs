@@ -30,18 +30,6 @@ export function nationalNames(results) {
   return map;
 }
 
-// 기록에는 한 주에 AI 하나가 식당마다 한 칸씩 있다. 주마다 어느 AI가 어느 곳을 첫 번째로 댔는지만 뽑는다.
-// 기록에는 많이 나온 열 곳까지만 있어서, 그 밖의 곳을 첫 번째로 댄 AI는 이름 없이(null) 남는다.
-export function picksByWeek(history) {
-  const names = new Map(history.entities.map((e) => [e.id, e.name])), out = {};
-  for (const p of history.points) {
-    if (p.model_id === null) continue; // AI별 칸이 없던 때의 기록
-    const week = (out[p.week_start.slice(0, 10)] ??= {});
-    if (p.mentioned) week[p.model_id] = (p.rank === 1 && names.get(p.entity_id)) || week[p.model_id] || null;
-  }
-  return out;
-}
-
 export function regionData(region, sido, results, national = new Map()) {
   const qs = []; let date = null, cafe = null, week = '', name = '';
   for (const r of results) {

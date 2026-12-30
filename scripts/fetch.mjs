@@ -4,8 +4,7 @@
 //      일요일은 측정하는 날이라 1분 10번, 하루 100번으로 줄어든다. 자료가 있으면 월요일까지 기다린다.
 // 도중에 멈춰도 받은 동네까지는 새 자료, 나머지는 지난주 자료로 남는다.
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { firsts } from '../src/digest.mjs';
-import { NATIONAL, nationalNames, picksByWeek, regionData, slugsFor } from '../src/region.mjs';
+import { NATIONAL, nationalNames, regionData, slugsFor } from '../src/region.mjs';
 
 const API = (process.env.GENRANK_API || 'https://www.genrank.com/api/v2').replace(/\/$/, '');
 const KEY = process.env.GENRANK_API_KEY || '';
@@ -45,27 +44,8 @@ async function restore() {
     const meta = await get('meta.json');
     for (let i = 0; i < meta.regions.length; i += 10) await Promise.all(meta.regions.slice(i, i + 10).map(async ({ slug }) => save(`regions/${slug}.json`, await get(`${slug}.json`))));
     await save('meta.json', meta);
-    try { await save('history.json', await get('history.json')); } catch { /* 지난 기록이 아직 없던 때의 사이트 */ }
     console.log(`떠 있는 사이트에서 ${meta.regions.length}곳을 가져왔다 (${meta.week})`);
   } catch (e) { console.log(`떠 있는 사이트에는 자료가 없다 (${e.message})`); }
-}
-
-// 동네마다 “맛집 추천해 줘”에 AI 하나하나가 첫 번째로 댄 이름을 주마다 받는다. 주가 바뀔 때 한 번만, 동네 하나에 한 번 묻는다.
-async function past(slugs, week) {
-  const old = await local('history.json');
-  if (old?.v === 4 && old.week === week) return false;
-  const out = {};
-  try {
-    for (const slug of slugs) {
-      const h = await api(`/questions/places-dining--${slug}/history`, { region_id: slug, weeks: 26 });
-      out[slug] = picksByWeek(h);
-      // 모두 기록 밖의 곳을 댄 주는 서로 같은 곳이었는지 알 수 없으므로, 그 주의 답변을 직접 본다
-      for (const [w, picks] of Object.entries(out[slug])) if (Object.values(picks).every((x) => !x)) Object.assign(picks, Object.fromEntries(firsts(await api(`/questions/places-dining--${slug}/results`, { region_id: slug, week: w }))));
-    }
-  } catch (e) { if (!(e instanceof Quota)) throw e; console.log(`${e.message}. 지난 기록은 다음에 받는다`); return false; }
-  await save('history.json', { v: 4, week, models: Object.fromEntries((await api('/models', { scope: 'regional' })).models.map((m) => [m.model_id, m.name])), regions: out });
-  console.log(`위원별 기록: 동네 ${Object.keys(out).length}곳, 주 ${new Set(Object.values(out).flatMap(Object.keys)).size}개`);
-  return true;
 }
 
 async function done(changed) {
@@ -83,7 +63,7 @@ async function main() {
   const { runs } = await api('/runs', { scope: 'regional', weeks: 4 });
   const week = runs.filter((r) => r.status === 'completed').map((r) => r.week_start.slice(0, 10)).sort().pop();
   if (!week) throw new Error('끝난 측정이 없다');
-  if (before?.week === week && !before.partial && !process.env.FORCE) return done(await past(before.regions.map((r) => r.slug), week));
+  if (before?.week === week && !before.partial && !process.env.FORCE) return done(false);
 
   const { regions } = await api('/regions');
   const byId = new Map(regions.map((r) => [r.id, r]));
@@ -111,7 +91,6 @@ async function main() {
   const home = list.some((r) => r.slug === 'seoul-gangnam') ? 'seoul-gangnam' : list[0].slug;
   await save('meta.json', { week, home, regions: list, ...(partial ? { partial } : {}) });
   console.log(`${week} 주, 동네 ${list.length}곳`);
-  if (!partial) await past(list.map((r) => r.slug), week);
   return done(true);
 }
 try { await main(); } catch (e) {

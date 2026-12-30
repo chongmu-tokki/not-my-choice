@@ -37,7 +37,8 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .paper .row{display:flex;gap:16px;padding:3px 0}
 .paper .place{align-items:baseline}
 .paper .place strong{display:block;font-size:clamp(25px,7.4vw,36px);font-weight:800;line-height:1.24}
-.paper .place span{display:block;color:#5b574f}
+.paper .place span,.paper .fare{display:block;color:#5b574f}
+.paper .fare{margin-top:2px;font-size:.95em}
 .paper .body ul{margin:4px 0 0;padding-left:1.1em;list-style:"- "}
 .paper .sign{margin:36px 0 34px;text-align:center;font-weight:800;font-size:22px}
 .paper .sign span{position:relative;display:inline-block}
@@ -129,16 +130,9 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .report th,.report td{padding:8px 6px;border-top:1px solid #cfcabb;text-align:left;font-weight:400}
 .report thead th{border-top:0;font-weight:800}
 .report td{white-space:nowrap}
-.vote{margin:0}
-.vote summary,.report summary{min-height:44px;padding:8px 0;cursor:pointer;font-weight:800}
-.vote em{font-style:normal;font-weight:800}
-.vote p{margin:6px 0 0}
-.teaser .tally{margin:0 0 16px;padding:0;list-style:none}
-.teaser .tally b{color:var(--foil)}
 .tally{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0 0 14px;padding:0;list-style:none}
 .tally b{margin-right:6px;font-size:28px}
-.ballots{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 30px}
-.ballots b{display:block;font-size:clamp(28px,8.4vw,38px);line-height:1.25}
+.report summary{min-height:44px;padding:8px 0;cursor:pointer;font-weight:800}
 .all{margin:0;padding:0;list-style:none}
 .all em{font-style:normal;font-weight:800;color:#8a6618}
 .all li{display:flex;gap:10px;padding:8px 0;border-top:1px dashed #bdb9ad;font-size:15px;line-height:1.55}
