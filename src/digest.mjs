@@ -75,7 +75,10 @@ export function digest(result, { keep = 5 } = {}) {
       for (const k of about ? wordsIn(about, it.name) : []) it.words[k] = (it.words[k] || 0) + 1;
     }
   }
-  return { slug: q.slug, text: q.text, kind: kindOf(q), asked, services: trials.size, list };
+  // 이번 주에 AI 하나하나가 첫 번째로 댄 이름. 통지서의 표결 결과가 된다
+  const called = new Map((result.models || []).map((m) => [m.model_id, m.name || m.model_id]));
+  const votes = ok.flatMap((r) => { const [e] = (r.entities || []).filter((x) => x.rank).sort((a, b) => a.rank - b.rank); return e ? [[called.get(r.model_id) || r.model_id, e.name]] : []; });
+  return { slug: q.slug, text: q.text, kind: kindOf(q), asked, services: trials.size, list, ...(votes.length > 1 ? { votes } : {}) };
 }
 
 export function kindOf(q) {

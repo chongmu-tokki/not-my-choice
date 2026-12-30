@@ -154,20 +154,20 @@ function logHtml(n) {
   const must = (r) => r.state === '취소' || r.last, few = n.log.filter((r) => !must(r)).slice(0, Math.max(1, SHOW - n.log.filter(must).length));
   const show = n.log.filter((r) => must(r) || few.includes(r)), more = n.log.filter((r) => !show.includes(r));
   const count = ['탈락', '미룸'].map((s) => [s, more.filter((r) => r.state === s).length]).filter(([, c]) => c).map(([s, c]) => `${s} ${c}곳`).join(', ');
-  return `<li>심사 경과(많이 나온 차례)<ul class="log">${show.map((r) => `<li><b class="${r.state === '탈락' ? 'no' : 'hold'}">${r.state}</b><span><em>${esc(r.name)}</em> ${r.kind}, ${ask(r, `답변 ${r.asked}개 가운데 ${r.hits}개`)}<br>${esc(r.text)}</span></li>`).join('')}${count ? `<li class="more">그 밖에 ${count}</li>` : ''}</ul></li>`;
+  return `<li>심사 경과(GenRank.com 답변에 많이 나온 차례)<ul class="log">${show.map((r) => `<li><b class="${r.state === '탈락' ? 'no' : 'hold'}">${r.state}</b><span><em>${esc(r.name)}</em> ${r.kind}, ${ask(r, `답변 ${r.asked}개 가운데 ${r.hits}개`)}<br>${esc(r.text)}</span></li>`).join('')}${count ? `<li class="more">그 밖에 ${count}</li>` : ''}</ul></li>`;
 }
 
 export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' } = {}) {
   if (n.empty) return `<div class="paper none"><h2>통지할 곳이 없습니다</h2><p>${esc(n.region.name)}에서는 이번 주 답변에 나온 식당이 없습니다. 옆 동네를 골라 주십시오.</p></div>`;
   const li = [];
   li.push(`<li>관련: <a href="${base}rule/">회식장소 선정 규정</a>, GenRank.com의 질문 ${ask(n.q, `“${n.q.text}”`)}</li>`);
-  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind}</span></dd></div>`];
+  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind}</span><span>${ask(n.q, `GenRank.com 답변 ${n.q.asked}개 가운데 ${n.it.hits}개`)}에 나온 곳</span></dd></div>`];
   if (n.when) rows.push(`<div class="row"><dt>일시</dt><dd>${n.when}</dd></div>`);
   if (n.people) rows.push(`<div class="row"><dt>인원</dt><dd>${n.people}명</dd></div>`);
   if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지</dd></div>`);
   li.push(`<li>위 규정에 따라 회식 장소를 아래와 같이 ${n.step ? '다시 ' : ''}정하였기에 통지합니다.<dl>${rows.join('')}</dl></li>`);
   if (n.step) li.push(`<li>이의 신청<ul>${appeals(n.opt).slice(0, n.step).map((a) => `<li>${esc(a.who)}: ${esc(a.why)}. 받아들임.</li>`).join('') || '<li>받아들임.</li>'}</ul></li>`);
-  li.push(`<li>정한 이유: ${n.order} ${n.why} ${ask(n.q, '답변 보기')}</li>`);
+  li.push(`<li>정한 이유: ${n.order}</li>`);
   li.push(logHtml(n));
   if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`);
   const cafe = n.cafe && `<b>${esc(n.cafe.name)}</b>`, src = n.cafe && ` (${ask(n.cafe, `“${n.cafe.text}” 답변 ${n.cafe.asked}개 가운데 ${n.cafe.hits}개`)})`;
@@ -200,7 +200,7 @@ export function howHtml(region, kind = '', base = '/') {
   const used = kind ? region.qs.filter((q) => q.kind === kind) : region.qs;
   const qs = used.map((q) => ask(q, `“${q.text}”`)).join(', ');
   const top = top3.map((c) => `${esc(c.name)}(${KINDS[c.q.kind]}) ${c.hits}번`).join(', ');
-  return `<p>GenRank.com은 매주 AI 서비스들에 같은 질문을 하고 답변에 나온 이름을 적어 둡니다. 여기서는 ${esc(region.name)}의 질문 ${used.length}개를 씁니다: ${qs}.</p>
+  return `<p>GenRank.com은 매주 AI ${services(used[0].services)}에 같은 질문을 하고 답변에 나온 이름을 적어 둡니다. 네 주를 합치면 질문 하나에 답변이 ${used[0].asked}개입니다. 여기서는 ${esc(region.name)}의 질문 ${used.length}개를 씁니다: ${qs}.</p>
 <p>${weekLabel(region.week)}까지 네 주 동안의 답변에서 이름이 가장 많이 나온 곳은 ${top}입니다. 이 차례대로 <a href="${base}rule/">회식장소 선정 규정</a>에 비추어 보고, 처음 통과한 곳으로 정합니다. ‘탈락’은 여럿이 회식하기에 맞지 않는다는 뜻이고 맛이나 가격을 잰 것이 아닙니다. GenRank.com이 매기는 점수 순위와도 다를 수 있습니다. 여기서는 이름이 나온 답변의 수와, 답변에 적힌 낱말만 셉니다.</p>
 <p>출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a>, 측정 ${weekLabel(region.week)}. 새 주의 측정이 끝나면 이 페이지도 새로 만들어집니다.</p>`;
 }

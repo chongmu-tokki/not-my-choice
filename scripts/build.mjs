@@ -66,7 +66,7 @@ function page({ path, region, kind = '', title, desc }) {
   return `${head({ title, desc, path, share, week: region.week, about: n.empty ? 'https://www.genrank.com' : questionUrl(n.q.slug), og: { file: region.slug + (kind ? '-' + kind : ''), desc: '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' } })}
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
 <div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.webp" alt="정색한 총무 토끼" width="300" height="496"></div>
-<p class="lead">동네만 고르면 AI 답변에 가장 많이 나온 식당을 규정대로 심사해 회식 장소 결정 통지서를 써 드립니다. 발표도 휴대폰이 합니다.</p>
+<p class="lead">회식 장소를 고르는 곳이 아닙니다. 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 규정대로 정해서 통지서를 써 드립니다.</p>
 <form class="ask" id="ask" onsubmit="return false"><select id="r" aria-label="동네">${options(region.slug)}</select>에서 <input id="n" type="number" inputmode="numeric" min="2" max="99" value="8" aria-label="사람 수">명이 <select id="k" aria-label="음식">${kindOptions(region, kind)}</select> 먹습니다.<br><input id="d" type="datetime-local" aria-label="날짜와 시각">, <span class="nb">한 사람 <input id="cap" type="text" inputmode="numeric" autocomplete="off" value="30,000" aria-label="한 사람 예산">원까지.</span></form>
 <p class="fresh" id="fresh" role="status"></p></div>
 <div class="right"><div id="doc">${noticeHtml(n, region.week, { base: BASE })}</div>
@@ -108,7 +108,7 @@ for (const r of regions) {
   }
 }
 const home = regions.find((r) => r.slug === (meta.home || regions[0].slug)) || regions[0];
-await writeFile(`${OUT}/index.html`, page({ path: '/', region: home, title: '제가 고른 거 아닙니다: AI가 정한 회식 장소 결정 통지서', desc: '동네만 고르면 AI 답변에 가장 많이 나온 식당으로 회식 장소 결정 통지서를 써 드립니다. 이의 신청도 받습니다. 출처 GenRank.com.' }));
+await writeFile(`${OUT}/index.html`, page({ path: '/', region: home, title: '제가 고른 거 아닙니다: 아무도 고르지 않은 회식 장소 결정 통지서', desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 AI 답변을 규정대로 심사해 통지서를 씁니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.' }));
 await mkdir(`${OUT}/report`, { recursive: true }); await mkdir(`${OUT}/rule`, { recursive: true });
 await writeFile(`${OUT}/report/index.html`, sheet({ path: '/report/', title: `회식 장소를 AI에게 물을 때 ‘맛집’이라고 묻지 마십시오 | 제가 고른 거 아닙니다`, desc: headline(found), share: '조사 보고서: ‘맛집’이라고 묻지 마십시오', og: { file: 'report', desc: headline(found) }, org: '회식장소결정위원회 조사 보고', subject: '회식 장소를 물을 때는 ‘맛집’이라고 묻지 마십시오', body: reportHtml(found, meta.week, BASE) }));
 await writeFile(`${OUT}/rule/index.html`, sheet({ path: '/rule/', title: '회식장소 선정 규정 | 제가 고른 거 아닙니다', desc: '웨이팅이 적힌 곳은 탈락, 다음 날 출근하면 2차 불허, 세 번째로 이의를 신청하면 다음 총무. 회식 장소를 정하는 규정 일곱 조입니다.', share: '회식장소 선정 규정', og: { file: 'rule', desc: '세 번째로 이의를 신청한 사람은 다음 총무로 임명한다.' }, org: '우리 팀 회식장소결정위원회', subject: '회식장소 선정 규정', body: rulesHtml() }));

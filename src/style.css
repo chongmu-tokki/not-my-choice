@@ -37,7 +37,7 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .paper .row{display:flex;gap:16px;padding:3px 0}
 .paper .place{align-items:baseline}
 .paper .place strong{display:block;font-size:clamp(25px,7.4vw,36px);font-weight:800;line-height:1.24}
-.paper .place span{color:#5b574f}
+.paper .place span{display:block;color:#5b574f}
 .paper .body ul{margin:4px 0 0;padding-left:1.1em;list-style:"- "}
 .paper .sign{margin:36px 0 34px;text-align:center;font-weight:800;font-size:22px}
 .paper .sign span{position:relative;display:inline-block}
