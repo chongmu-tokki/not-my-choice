@@ -42,7 +42,9 @@ const options = (now) => {
 };
 
 const found = survey(regions.filter((r) => ready.has(r.slug)));
-const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap">';
+const FACE = 'https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;700&display=swap';
+// 글꼴을 기다리지 않고 글부터 보여 준다
+const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="${FACE}" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="${FACE}"></noscript>`;
 function head({ title, desc, path, og, share, about, week }) {
   const url = SITE + path, ld = { '@context': 'https://schema.org', '@type': 'WebPage', name: share, url, inLanguage: 'ko', dateModified: week, citation: { '@type': 'WebPage', name: 'GenRank.com', url: about } };
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d3d33">
@@ -63,7 +65,7 @@ function page({ path, region, kind = '', title, desc }) {
   pages.push({ path, region, kind, n });
   return `${head({ title, desc, path, share, week: region.week, about: n.empty ? 'https://www.genrank.com' : questionUrl(n.q.slug), og: { file: region.slug + (kind ? '-' + kind : ''), desc: '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' } })}
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
-<div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.png" alt="정색한 총무 토끼" width="300" height="496"></div>
+<div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.webp" alt="정색한 총무 토끼" width="300" height="496"></div>
 <p class="lead">동네만 고르면 AI 답변에 가장 많이 나온 식당을 규정대로 심사해 회식 장소 결정 통지서를 써 드립니다. 발표도 휴대폰이 합니다.</p>
 <form class="ask" id="ask" onsubmit="return false"><select id="r" aria-label="동네">${options(region.slug)}</select>에서 <input id="n" type="number" inputmode="numeric" min="2" max="99" value="8" aria-label="사람 수">명이 <select id="k" aria-label="음식">${kindOptions(region, kind)}</select> 먹습니다.<br><input id="d" type="datetime-local" aria-label="날짜와 시각">, <span class="nb">한 사람 <input id="cap" type="text" inputmode="numeric" autocomplete="off" value="30,000" aria-label="한 사람 예산">원까지.</span></form>
 <p class="fresh" id="fresh" role="status"></p></div>
@@ -75,7 +77,7 @@ function page({ path, region, kind = '', title, desc }) {
 ${teaser}
 <section class="how"><h2>어떻게 정했나</h2><div id="how">${howHtml(region, kind, BASE)}</div><p>먹고 나서 나눌 때는 <a href="https://claude.ai/artifact/ArnASVpQzaNGDXWjbkE2de#dinner" rel="noopener">총무토끼 회식비 정산기</a>가 한 사람 금액을 계산합니다.</p></section>
 ${path === '/' ? `<nav class="near"><h2>통지서가 나온 동네 ${ready.size}곳</h2><dl>${[...bySido].map(([s, rs]) => [s, links(rs)]).filter(([, l]) => l).map(([s, l]) => `<div><dt>${esc(s)}</dt><dd>${l}</dd></div>`).join('')}</dl></nav>` : `<nav class="near"><h2>다른 동네의 통지서</h2><dl>${near ? `<div><dt>${esc(region.sido)}</dt><dd>${near}</dd></div>` : ''}<div><dt>전국</dt><dd><a href="${BASE}">처음으로</a></dd></div></dl></nav>`}
-${foot}</main><dialog id="tv" class="tv" aria-label="사내 방송"><div class="horn" aria-hidden="true"><i></i></div><p class="lamp">사내 방송</p><p id="line" aria-live="assertive"></p><p id="sub"></p><p class="mark" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></p><img src="${BASE}assets/rabbit.png" alt="" width="300" height="496"><div class="ctl"><button type="button" id="replay" hidden>다시 방송</button><button type="button" id="stop">방송 멈추기</button></div></dialog>
+${foot}</main><dialog id="tv" class="tv" aria-label="사내 방송"><div class="horn" aria-hidden="true"><i></i></div><p class="lamp">사내 방송</p><p id="line" aria-live="assertive"></p><p id="sub"></p><p class="mark" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></p><img src="${BASE}assets/rabbit.webp" alt="" width="300" height="496"><div class="ctl"><button type="button" id="replay" hidden>다시 방송</button><button type="button" id="stop">방송 멈추기</button></div></dialog>
 <div class="note" id="note" role="status"></div>
 <script type="application/json" id="state">${JSON.stringify({ base: BASE, site: SITE, kind, week: meta.week, region }).replace(/</g, '\\u003c')}</script><script type="module" src="${BASE}app.mjs?v=${V}"></script></body></html>`;
 }

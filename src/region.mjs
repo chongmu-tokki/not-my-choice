@@ -30,6 +30,24 @@ export function nationalNames(results) {
   return map;
 }
 
+// 지난 기록에는 한 주에 AI 하나가 한 칸씩 있다. 통지서와 같은 방식(네 주 답변을 합쳐 가장 많이 나온 곳)으로 주마다 1등을 다시 센다.
+export function firstsByWeek(history, span = 4) {
+  const names = new Map(history.entities.map((e) => [e.id, e.name]));
+  const day = (p) => p.week_start.slice(0, 10);
+  const cells = history.points.filter((p) => p.model_id !== null); // null은 AI별 칸이 없던 때의 기록이라 뺀다
+  const weeks = [...new Set(cells.map(day))].sort();
+  return weeks.slice(span - 1).flatMap((week, i) => {
+    const from = weeks[i], sum = new Map();
+    for (const p of cells) {
+      if (!p.mentioned || !names.has(p.entity_id) || day(p) < from || day(p) > week) continue;
+      const e = sum.get(p.entity_id) || { name: names.get(p.entity_id), hits: 0, rank: 0, models: new Set() };
+      e.hits++; e.rank += p.rank ?? 99; e.models.add(p.model_id); sum.set(p.entity_id, e);
+    }
+    const [top] = [...sum.values()].sort((a, b) => b.hits - a.hits || a.rank / a.hits - b.rank / b.hits || b.models.size - a.models.size || a.name.localeCompare(b.name, 'ko'));
+    return top ? [[week, top.name]] : [];
+  });
+}
+
 export function regionData(region, sido, results, national = new Map()) {
   const qs = []; let date = null, cafe = null, week = '', name = '';
   for (const r of results) {

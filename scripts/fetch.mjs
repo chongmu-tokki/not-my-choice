@@ -4,7 +4,7 @@
 //      일요일은 측정하는 날이라 1분 10번, 하루 100번으로 줄어든다. 자료가 있으면 월요일까지 기다린다.
 // 도중에 멈춰도 받은 동네까지는 새 자료, 나머지는 지난주 자료로 남는다.
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { NATIONAL, nationalNames, regionData, slugsFor } from '../src/region.mjs';
+import { firstsByWeek, NATIONAL, nationalNames, regionData, slugsFor } from '../src/region.mjs';
 
 const API = (process.env.GENRANK_API || 'https://www.genrank.com/api/v2').replace(/\/$/, '');
 const KEY = process.env.GENRANK_API_KEY || '';
@@ -52,18 +52,19 @@ async function restore() {
 // 동네마다 “맛집 추천해 줘” 1등이 주마다 누구였는지 받는다. 주가 바뀔 때 한 번만, 동네 하나에 한 번 묻는다.
 async function past(slugs, week) {
   const old = await local('history.json');
-  if (old?.week === week) return false;
-  const out = {};
+  if (old?.v === 2 && old.week === week) return false;
+  const out = {}; let same = 0;
   try {
     for (const slug of slugs) {
       const h = await api(`/questions/places-dining--${slug}/history`, { region_id: slug, weeks: 26 });
-      const names = new Map(h.entities.map((e) => [e.id, e.name]));
-      const tops = h.points.filter((p) => p.model_id === null && p.rank === 1 && names.has(p.entity_id)).map((p) => [p.week_start.slice(0, 10), names.get(p.entity_id)]);
-      if (tops.length) out[slug] = tops.sort((a, b) => a[0].localeCompare(b[0]));
+      const tops = firstsByWeek(h); if (!tops.length) continue;
+      out[slug] = tops;
+      const now = (await local(`regions/${slug}.json`))?.qs.find((q) => q.kind === 'any')?.list[0]?.name;
+      if (tops.at(-1)[1] === now) same++;
     }
   } catch (e) { if (!(e instanceof Quota)) throw e; console.log(`${e.message}. 지난 기록은 다음에 받는다`); return false; }
-  await save('history.json', { week, regions: out });
-  console.log(`지난 기록: 동네 ${Object.keys(out).length}곳, 주 ${new Set(Object.values(out).flat().map(([w]) => w)).size}개`);
+  await save('history.json', { v: 2, week, regions: out });
+  console.log(`지난 기록: 동네 ${Object.keys(out).length}곳, 주 ${new Set(Object.values(out).flat().map(([w]) => w)).size}개, 이번 주 1등이 통지서와 같은 동네 ${same}곳`);
   return true;
 }
 

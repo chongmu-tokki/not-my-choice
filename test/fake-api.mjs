@@ -23,11 +23,13 @@ export function result(slug, week) {
   return { question: { id: slug, slug, text: FOOD[kind] ? `${CALL[slug.split('--')[1]] || slug} ${FOOD[kind]} 추천해 줘` : `${slug} 추천해 줘`, status: 'active', region_id: null, topic: null, categories: [] }, week_start: week, models: MODELS.map((model_id) => ({ model_id })), responses: MODELS.map((model_id, i) => ({ model_id, status: i ? 'ok' : 'empty', response_text: i ? text : '' })), cells_4w: { cells }, entities };
 }
 
-// 다섯 주의 기록. 1등은 세 주째에 한 번 바뀐다. model_id가 null인 점이 여러 AI를 합친 순위다
+// 일곱 주의 기록. 맨 앞 주는 AI별 칸이 없던 때라 model_id가 null이다.
+// 처음 세 주는 예시집을 여섯, 견본네를 둘이 말했고, 다음 세 주는 견본네를 여섯, 예시집을 하나가 말했다.
 export function history(slug, week) {
-  const names = NAMES.any, weeks = [4, 3, 2, 1, 0].map((n) => new Date(Date.parse(week) - n * 7 * 864e5).toISOString().slice(0, 10));
-  const order = (i) => (i < 2 ? [1, 0, 2] : [0, 1, 2]);
-  return { question: { slug, status: 'active' }, entities: names.map((name, i) => ({ id: `${slug}/${i}`, slug: `${slug}-${i}`, name })), points: weeks.flatMap((week_start, i) => order(i).flatMap((e, k) => [null, ...MODELS].map((model_id) => ({ week_start, entity_id: `${slug}/${e}`, model_id, mentioned: true, rank: k + 1 })))) };
+  const names = NAMES.any, day = (n) => new Date(Date.parse(week) - n * 7 * 864e5).toISOString().slice(0, 10);
+  const cell = (week_start, e, model_id, mentioned, rank) => ({ week_start, entity_id: `${slug}/${e}`, model_id, mentioned, rank: mentioned ? rank : null });
+  const points = [5, 4, 3, 2, 1, 0].flatMap((n) => MODELS.flatMap((m, j) => [cell(day(n), 0, m, n < 3 || j < 2, 1), cell(day(n), 1, m, n > 2 || j < 1, 2)]));
+  return { question: { slug, status: 'active' }, entities: names.map((name, i) => ({ id: `${slug}/${i}`, slug: `${slug}-${i}`, name })), points: [cell(day(6), 2, null, true, 1), ...points] };
 }
 
 export async function fakeApi({ week = '2026-12-27', quotaAfter = Infinity, busyFirst = false } = {}) {

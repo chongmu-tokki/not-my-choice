@@ -19,7 +19,7 @@ test('받아서 페이지까지 만든다', async (t) => {
   assert.deepEqual((await json(dir, 'data/meta.json')).regions, [{ slug: 'seoul-gangnam' }, { slug: 'busan' }]);
   const g = await json(dir, 'data/regions/seoul-gangnam.json'); assert.equal(g.sido, '서울'); assert.equal(g.name, '강남'); assert.equal(g.area, '강남구'); assert.equal(g.cafe.list[0].name, '견본커피'); assert.equal(g.qs.length, 3);
   const n = api.log.length; const b = await go('fetch.mjs', env); assert.match(b.stdout, /바뀜 false/); assert.equal(api.log.length, n + 1, '같은 주면 한 번만 묻는다');
-  const past = await json(dir, 'data/history.json'); assert.equal(past.week, '2026-12-27'); assert.deepEqual(past.regions.busan.map(([w, n]) => `${w} ${n}`), ['2026-11-29 예시집', '2026-12-06 예시집', '2026-12-13 견본네', '2026-12-20 견본네', '2026-12-27 견본네'], '주마다 여러 AI를 합친 1등만 남긴다');
+  const past = await json(dir, 'data/history.json'); assert.equal(past.week, '2026-12-27'); assert.deepEqual(past.regions.busan.map(([w, n]) => `${w} ${n}`), ['2026-12-13 예시집', '2026-12-20 견본네', '2026-12-27 견본네'], '네 주 답변을 합친 1등을 주마다 남긴다'); assert.match(a.stdout, /통지서와 같은 동네 2곳/);
 
   await go('build.mjs', { ...env, SITE_URL: 'https://example.test/notice' });
   const files = await readdir(join(dir, 'dist'), { recursive: true });
