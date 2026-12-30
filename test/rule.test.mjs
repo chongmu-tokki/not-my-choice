@@ -6,7 +6,7 @@ import { native, letterScript, script, spokenTime } from '../src/broadcast.mjs';
 import { ics } from '../src/calendar.mjs';
 import * as ledger from '../src/ledger.mjs';
 import { decide } from '../src/notice.mjs';
-import { headline, reportHtml, survey } from '../src/report.mjs';
+import { committee, subject, headline, reportHtml, survey } from '../src/report.mjs';
 
 const it = (name, hits, words = {}, also = []) => ({ id: name, name, hits, rank: 1, voters: 6, words, also });
 const q = (kind, list, slug = `places-dining-${kind}--x`) => ({ slug, text: `강남 ${{ any: '', korean: '한식 ' }[kind]}맛집 추천해 줘`, kind, asked: 24, services: 6, list });
@@ -76,5 +76,12 @@ test('보고서는 센 대로만 적는다', () => {
   assert.ok(h.includes('/q/k--3') && h.includes('GenRank.com의 발표가 아닙니다')); assert.ok(!h.includes('바뀐 동네'));
   rs[0].prev = { week: '2026-12-20', qs: [q('any', [it('작년집', 20)], 'a--0')] }; rs[1].prev = { week: '2026-12-20', qs: rs[1].qs };
   const t = survey(rs); assert.equal(t.seen, 2); assert.deepEqual(t.moved.map((m) => [m.region.slug, m.from.it.name]), [['동네0', '작년집']]); assert.ok(reportHtml(t, '2026-12-27', '/').includes('회식 장소가 바뀐 동네 1곳'));
+});
+test('위원회 기록은 확실한 것만 센다', () => {
+  const regions = { a: { '2026-12-13': { x: '가', y: '나', z: null }, '2026-12-20': { x: '가', y: '가', z: null }, '2026-12-27': { x: '다', y: '가' } }, b: { '2026-12-20': { x: null, y: null }, '2026-12-27': { x: '라', y: '라', z: '라' } }, c: { '2026-12-27': { x: '마' } } };
+  const c = committee({ regions }); // 셋째 표결만 만장일치다. 이름 없는 것끼리는 같다고도 바뀌었다고도 하지 않는다
+  assert.deepEqual(c, { votes: 5, agree: 1, again: 7, changed: 4, weeks: 3, regions: 2 }); assert.equal(committee(null), null); assert.equal(committee({ regions: {} }), null);
+  const s = survey([R], { regions }); assert.match(subject(s), /5번 가운데 1번/); assert.match(headline(s), /동네 2곳의 맛집을 세 주 동안 물었습니다/); const h = reportHtml(s, '2026-12-27', '/'); assert.ok(h.includes('7번 가운데 적어도 4번'));
+  assert.match(subject(survey([R], { regions: { a: regions.a } })), /3번 물어도 의견이 같지 않았습니다/);
 });
 test('견줄 동네가 모자라면 맛집 1등 심사만 싣는다', () => { const s = survey([R]); assert.equal(s.best, null); assert.match(headline(s), /1곳 가운데 0곳/); assert.ok(!reportHtml(s, '2026-12-27', '/').includes('class="door')); });

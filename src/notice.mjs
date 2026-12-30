@@ -81,7 +81,9 @@ export function dateLine(iso) {
 }
 
 const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
-export const services = (n) => (COUNT[n] || n) + ' 곳';
+export const count = (n, unit) => `${COUNT[n] || n} ${unit}`;
+export const services = (n) => count(n, '곳');
+const people = (n) => count(n, '명');
 
 // 지난주 자료(prev)를 지금 자료처럼 꺼낸다. 새 주가 끝나면 받아 온 자료 옆에 한 주 전 것을 같이 둔다.
 export const lastWeek = (r) => (r.prev ? { ...r, ...r.prev, prev: null } : null);
@@ -146,6 +148,18 @@ export function chatText(n, week, url) {
   return L.join('\n');
 }
 
+// 표결: 이번 주에 AI 하나하나가 첫 번째로 댄 이름을 표로 본다
+export function vote(q) {
+  const v = q.votes || []; if (v.length < 2) return null;
+  const tally = new Map();
+  for (const [who, name] of v) { const e = tally.get(plain(name)) || { name, who: [] }; e.who.push(who); tally.set(plain(name), e); }
+  const rows = [...tally.values()].sort((a, b) => b.who.length - a.who.length), n = v.length, k = rows.length, top = rows[0].who.length;
+  const line = k === 1 ? `위원 ${people(n)}이 모두 같은 곳을 댔습니다. 만장일치는 드뭅니다.`
+    : k === n ? `위원 ${people(n)}이 저마다 다른 ${services(k)}을 댔습니다. 회의로는 안 됩니다.`
+    : `위원 ${people(n)}이 ${services(k)}을 댔습니다. ${rows[1].who.length === top ? `가장 많은 표도 ${COUNT[top]} 표뿐입니다.` : `가장 많은 표는 ${rows[0].name} ${COUNT[top]} 표입니다.`}`;
+  return { n, k, rows, line };
+}
+
 const ask = (q, text = q.text) => `<a href="${questionUrl(q.slug)}" rel="noopener">${esc(text)}</a>`;
 const SHOW = 4; // 심사 경과에 이름을 적는 수. 나머지는 수만 적는다
 
@@ -167,6 +181,8 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' }
   if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원${n.people ? `, 모두 ${won(n.cap * n.people)}원` : ''}까지</dd></div>`);
   li.push(`<li>위 규정에 따라 회식 장소를 아래와 같이 ${n.step ? '다시 ' : ''}정하였기에 통지합니다.<dl>${rows.join('')}</dl></li>`);
   if (n.step) li.push(`<li>이의 신청<ul>${appeals(n.opt).slice(0, n.step).map((a) => `<li>${esc(a.who)}: ${esc(a.why)}. 받아들임.</li>`).join('') || '<li>받아들임.</li>'}</ul></li>`);
+  const v = vote(n.q);
+  if (v) li.push(`<li>표결(AI 위원이 첫 번째로 댄 곳): ${esc(v.line)}<details class="vote"><summary>위원별로 보기</summary><ul>${v.rows.map((r) => `<li><em>${esc(r.name)}</em> ${esc(r.who.join(', '))}</li>`).join('')}</ul><p>${ask(n.q, `GenRank.com에서 “${n.q.text}” 답변 읽기`)}</p></details></li>`);
   li.push(`<li>정한 이유: ${n.order}</li>`);
   li.push(logHtml(n));
   if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`);

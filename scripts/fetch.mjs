@@ -4,6 +4,7 @@
 //      일요일은 측정하는 날이라 1분 10번, 하루 100번으로 줄어든다. 자료가 있으면 월요일까지 기다린다.
 // 도중에 멈춰도 받은 동네까지는 새 자료, 나머지는 지난주 자료로 남는다.
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { firsts } from '../src/digest.mjs';
 import { NATIONAL, nationalNames, picksByWeek, regionData, slugsFor } from '../src/region.mjs';
 
 const API = (process.env.GENRANK_API || 'https://www.genrank.com/api/v2').replace(/\/$/, '');
@@ -52,15 +53,17 @@ async function restore() {
 // 동네마다 “맛집 추천해 줘”에 AI 하나하나가 첫 번째로 댄 이름을 주마다 받는다. 주가 바뀔 때 한 번만, 동네 하나에 한 번 묻는다.
 async function past(slugs, week) {
   const old = await local('history.json');
-  if (old?.v === 3 && old.week === week) return false;
+  if (old?.v === 4 && old.week === week) return false;
   const out = {};
   try {
     for (const slug of slugs) {
       const h = await api(`/questions/places-dining--${slug}/history`, { region_id: slug, weeks: 26 });
       out[slug] = picksByWeek(h);
+      // 모두 기록 밖의 곳을 댄 주는 서로 같은 곳이었는지 알 수 없으므로, 그 주의 답변을 직접 본다
+      for (const [w, picks] of Object.entries(out[slug])) if (Object.values(picks).every((x) => !x)) Object.assign(picks, Object.fromEntries(firsts(await api(`/questions/places-dining--${slug}/results`, { region_id: slug, week: w }))));
     }
   } catch (e) { if (!(e instanceof Quota)) throw e; console.log(`${e.message}. 지난 기록은 다음에 받는다`); return false; }
-  await save('history.json', { v: 3, week, models: Object.fromEntries((await api('/models', { scope: 'regional' })).models.map((m) => [m.model_id, m.name])), regions: out });
+  await save('history.json', { v: 4, week, models: Object.fromEntries((await api('/models', { scope: 'regional' })).models.map((m) => [m.model_id, m.name])), regions: out });
   console.log(`위원별 기록: 동네 ${Object.keys(out).length}곳, 주 ${new Set(Object.values(out).flatMap(Object.keys)).size}개`);
   return true;
 }

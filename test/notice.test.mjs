@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, chatText, dateLine, decide, eun, howHtml, iga, letterHtml, letterText, noticeHtml, ro, where, won } from '../src/notice.mjs';
+import { candidates, chatText, dateLine, decide, eun, howHtml, iga, letterHtml, letterText, noticeHtml, ro, vote, where, won } from '../src/notice.mjs';
 import { digest, linesAbout } from '../src/digest.mjs';
 import { regionData, nationalNames } from '../src/region.mjs';
 import { tag } from '../src/rule.mjs';
@@ -12,6 +12,16 @@ const slugs = ['places-dining--seoul-gangnam', 'places-dining-korean--seoul-gang
 const region = regionData(REGION, '서울', slugs.map((s) => result(s, W)), nationalNames([result('dining-best-family-gathering', W)]));
 const EVE = { people: 8, when: '2027-01-08T19:00' };
 
+test('표결은 같은 이름을 한데 모으고, 표가 둘은 되어야 연다', () => {
+  const line = (...names) => vote({ votes: names.map((x, i) => [`위원${i}`, x]) })?.line;
+  assert.equal(line('가', '나', '다', '라', '마', '바'), '위원 여섯 명이 저마다 다른 여섯 곳을 댔습니다. 회의로는 안 됩니다.');
+  assert.equal(line('가', '가', '다', '라', '마', '바'), '위원 여섯 명이 다섯 곳을 댔습니다. 가장 많은 표는 가 두 표입니다.');
+  assert.equal(line('가', '가', '나', '나', '마', '바'), '위원 여섯 명이 네 곳을 댔습니다. 가장 많은 표도 두 표뿐입니다.');
+  assert.equal(line('산 청', '산청', '산청'), '위원 세 명이 모두 같은 곳을 댔습니다. 만장일치는 드뭅니다.');
+  assert.equal(line('가'), undefined); assert.equal(vote({}), null);
+  const q = region.qs.find((x) => x.votes), h = noticeHtml(decide(region, EVE), W), without = noticeHtml(decide({ ...region, qs: region.qs.map((x) => ({ ...x, votes: undefined })) }, EVE), W);
+  assert.ok(q, '답변마다 첫 번째 식당을 남긴다'); assert.ok(h.includes('표결(AI 위원이 첫 번째로 댄 곳)')); assert.ok(!without.includes('표결'));
+});
 test('조사는 끝소리를 따른다', () => {
   assert.equal(eun('을지다락'), '을지다락은'); assert.equal(eun('우래옥 강남점(역삼)'), '우래옥 강남점(역삼)은');
   assert.equal(iga('가보자'), '가보자가'); assert.equal(ro('서울'), '서울로'); assert.equal(ro('마포옥'), '마포옥으로');
