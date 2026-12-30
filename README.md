@@ -51,8 +51,8 @@ GenRank.com이 매기는 점수 순위와 차례가 다를 수 있습니다. 여
 | [`/r/seoul-gangnam/korean/`](https://chongmu-tokki.github.io/not-my-choice/r/seoul-gangnam/korean/) | 강남 한식 회식: 조양관한정식 강남본점 \| 제가 고른 거 아닙니다 | [`og/seoul-gangnam-korean.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/seoul-gangnam-korean.jpg) |
 | [`/r/busan-haeundae/`](https://chongmu-tokki.github.io/not-my-choice/r/busan-haeundae/) | 해운대 회식 장소: 아미산은 제가 고른 거 아닙니다 | [`og/busan-haeundae.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/busan-haeundae.jpg) |
 | [`/r/jeju/`](https://chongmu-tokki.github.io/not-my-choice/r/jeju/) | 제주 회식 장소: 스시 호시카이는 제가 고른 거 아닙니다 | [`og/jeju.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/jeju.jpg) |
-| [`/report/`](https://chongmu-tokki.github.io/not-my-choice/report/) | 회식 장소를 AI에게 물을 때 ‘맛집’이라고 묻지 마십시오 | [`og/report.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/report.jpg) |
-| [`/rule/`](https://chongmu-tokki.github.io/not-my-choice/rule/) | 회식장소 선정 규정 | [`og/rule.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/rule.jpg) |
+| [`/report/`](https://chongmu-tokki.github.io/not-my-choice/report/) | 회식 장소를 AI에게 물을 때 ‘맛집’이라고 묻지 마십시오 \| 제가 고른 거 아닙니다 | [`og/report.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/report.jpg) |
+| [`/rule/`](https://chongmu-tokki.github.io/not-my-choice/rule/) | 회식장소 선정 규정 \| 제가 고른 거 아닙니다 | [`og/rule.jpg`](https://chongmu-tokki.github.io/not-my-choice/og/rule.jpg) |
 
 동네 75곳(`/r/{동네}/`)과 그 동네의 한식, 중식, 일식, 양식(`/r/{동네}/korean/` 등)이 같은 모양입니다. 통지서의 식당 이름 바로 아래와 탈락한 곳마다 그 답변을 모은 GenRank.com 질문 페이지로 가는 링크가 있습니다. 통지서 한 장에 네 개에서 열두 개입니다.
 
