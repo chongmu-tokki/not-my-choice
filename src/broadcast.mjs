@@ -1,6 +1,6 @@
-// 총무 대신 휴대폰이 발표한다. 차임벨은 그 자리에서 만들고, 말은 기기에 든 한국어 목소리가 읽는다.
-// 목소리가 없는 기기에서는 글자만 차례로 띄운다.
+// 총무 대신 휴대폰이 사내 방송으로 발표한다. 소리는 voice.mjs가 낸다.
 import { where, won } from './notice.mjs';
+import { speaker, wait } from './voice.mjs';
 
 const TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
 const ONES = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
@@ -38,48 +38,18 @@ export function script(n, team = '우리 팀') {
   return L;
 }
 
-function chime(ctx, notes) {
-  const t0 = ctx.currentTime + 0.05;
-  notes.forEach((f, i) => {
-    for (const [mul, g] of [[1, 0.2], [2, 0.07], [3.01, 0.03]]) {
-      const o = ctx.createOscillator(), a = ctx.createGain(), t = t0 + i * 0.46;
-      o.frequency.value = f * mul; a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.015); a.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-      o.connect(a).connect(ctx.destination); o.start(t); o.stop(t + 1.6);
-    }
-  });
-  return notes.length * 460 + 700;
-}
 const UP = [392, 523.25, 659.25, 783.99], DOWN = [...UP].reverse();
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 방송을 시작한다. onLine(줄, 차례)마다 화면을 바꾸면 된다. 돌려주는 stop()으로 멈춘다.
+// 방송을 시작한다. onLine(줄)마다 화면을 바꾸면 된다. 돌려주는 stop()으로 멈춘다.
 export function play(lines, { onLine, onEnd }) {
-  let on = true;
-  const S = globalThis.speechSynthesis, U = globalThis.SpeechSynthesisUtterance;
-  const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-  const ctx = AC ? new AC() : null;
-  ctx?.resume?.();
-  const shut = () => { if (ctx && ctx.state !== 'closed') ctx.close(); };
-  // 아이폰은 손가락이 닿은 순간에 한 번 말하게 해야 그다음 말이 나온다
-  if (S && U) { S.cancel(); const u = new U(' '); u.volume = 0; S.speak(u); }
-  const voice = () => (S?.getVoices?.() || []).filter((v) => /^ko/i.test(v.lang)).sort((a, b) => b.localService - a.localService)[0];
-  const read = (text) => new Promise((done) => {
-    const v = voice(), floor = wait(700 + text.length * 95);
-    if (!v) { wait(900 + text.length * 120).then(done); return; }
-    const u = new U(text); u.lang = 'ko-KR'; u.voice = v; u.rate = 0.95; u.pitch = 0.9;
-    let over = false; const end = () => { if (!over) { over = true; floor.then(done); } };
-    u.onend = end; u.onerror = end; setTimeout(end, 3000 + text.length * 260); // 끝났다는 신호가 안 오는 기기가 있다
-    S.speak(u);
-  });
+  let on = true; const s = speaker();
   (async () => {
-    onLine({ show: '딩동댕동' }, -1);
-    await wait(ctx ? chime(ctx, UP) : 900);
-    for (let i = 0; i < lines.length && on; i++) { onLine(lines[i], i); await read(lines[i].say || lines[i].show); if (on) await wait(180); }
-    if (on && ctx) await wait(chime(ctx, DOWN));
-    if (on) { on = false; onEnd?.(); }
-    shut();
+    onLine({ show: '딩동댕동' });
+    await wait(s.chime(UP));
+    if (on && await s.say(lines, onLine)) { await wait(s.chime(DOWN)); if (on) { on = false; onEnd?.(); } }
+    s.close();
   })();
-  return () => { if (!on) return; on = false; S?.cancel?.(); shut(); };
+  return () => { if (on) { on = false; s.close(); } };
 }
 
 // 세 번째로 이의를 신청한 분을 발표하는 원고

@@ -1,7 +1,8 @@
 import { alsoHtml, chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, REASONS, weekLabel } from './notice.mjs';
 import { letterScript, play, script } from './broadcast.mjs';
-import { ics } from './calendar.mjs';
+import { feedHtml, ics } from './calendar.mjs';
 import { paintLetter, paintNotice } from './paint.mjs';
+import { ringUp } from './phone.mjs';
 import * as ledger from './ledger.mjs';
 import { behind, brokenHtml, LATE, late, NO_COPY, PATIENCE, waitingHtml } from './trouble.mjs';
 
@@ -57,8 +58,9 @@ function draw(stamp) {
   $('doc').className = stamp && !now.empty ? 'stamp' : '';
   $('how').innerHTML = howHtml(region, $('k').value, boot.base);
   $('also').innerHTML = alsoHtml(region, $('k').value, boot.base);
+  $('weekly').innerHTML = feedHtml(region, boot.site);
   if (!now.empty) $('map').href = `https://map.naver.com/p/search/${encodeURIComponent(`${region.name} ${now.it.name}`)}`;
-  for (const b of ['air', 'send', 'copy', 'save']) $(b).disabled = now.empty;
+  for (const b of ['ring', 'air', 'send', 'copy', 'save']) $(b).disabled = now.empty;
   $('cal').hidden = $('map').hidden = now.empty || letter;
   $('cal').disabled = !$('d').value;
   $('slip').classList.toggle('over', letter); $('undo').hidden = !st.used.length;
@@ -66,6 +68,8 @@ function draw(stamp) {
   $('fresh').textContent = stale(region);
   drawLedger();
 }
+// 고른 조건을 이 기기에 적어 두고, 다음에 첫 화면을 열면 그 동네부터 보여 준다
+const keep = () => ledger.remember({ r: st.r, n: $('n').value, c: digits($('cap').value), k: $('k').value });
 
 // 새 자료를 받지 못했으면 화면에서 알린다. API가 멈추면 사이트는 마지막 자료로 남기 때문이다.
 function stale(region) {
@@ -87,22 +91,23 @@ async function pick(slug) {
       return;
     }
   }
-  st.r = slug; $('k').innerHTML = kindOptions(cache.get(slug), $('k').value); draw(true);
+  st.r = slug; $('k').innerHTML = kindOptions(cache.get(slug), $('k').value); draw(true); keep();
 }
 function say(t) { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => n.classList.remove('on'), 2600); }
 const show = (el) => el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 $('r').addEventListener('change', (e) => pick(e.target.value));
 $('cap').addEventListener('input', () => { $('cap').value = comma($('cap').value); });
-for (const id of ['n', 'd', 'cap']) $(id).addEventListener('input', () => { st.pin = ''; draw(false); });
-$('k').addEventListener('change', () => { forget(); $('out').textContent = ''; draw(true); });
+for (const id of ['n', 'd', 'cap']) $(id).addEventListener('input', () => { st.pin = ''; draw(false); keep(); });
+$('k').addEventListener('change', () => { forget(); $('out').textContent = ''; draw(true); keep(); });
 
 // 이의 신청. 두 번까지는 다음 곳으로 다시 정하고, 세 번째 신청인은 다음 총무가 된다.
-document.querySelectorAll('[data-why]').forEach((b) => b.addEventListener('click', () => {
-  const v = REASONS[b.dataset.why], who = clean($('who').value);
-  if (now.empty || fired()) return;
-  if (!v.ok) { $('out').textContent = v.why; return; }
-  st.by.length = st.used.length; st.by.push(who); st.used.push(b.dataset.why); st.pin = '';
+// 종이에 적어도, 전화로 번호를 눌러도 여기로 온다. 돌려주는 값: moved 다시 정함, fired 임명, no 받아들이지 않음
+function appeal(key, who = '') {
+  const v = REASONS[key];
+  if (now.empty || fired()) return 'no';
+  if (!v.ok) { $('out').textContent = v.why; return 'no'; }
+  st.by.length = st.used.length; st.by.push(who); st.used.push(key); st.pin = '';
   if (st.cut.length < MAX_APPEAL && now.left > 0) {
     st.skip = skip(); st.cut.push(now.tag);
     $('out').textContent = `받아들입니다. 사유: ${v.why}. 재결정 통지서(${st.cut.length + 1}차)로 바꿨습니다. 단톡방에 다시 보내십시오.`;
@@ -110,8 +115,9 @@ document.querySelectorAll('[data-why]').forEach((b) => b.addEventListener('click
     while (st.used.length <= MAX_APPEAL) { st.used.unshift(st.used[0]); st.by.unshift(''); } // 고를 곳이 먼저 떨어져도 임명장으로 간다
     $('out').textContent = `${who || '세 번째 신청인'} 님을 다음 총무로 임명합니다. 축하드립니다.`;
   }
-  draw(true); show($('doc'));
-}));
+  draw(true); return fired() ? 'fired' : 'moved';
+}
+document.querySelectorAll('[data-why]').forEach((b) => b.addEventListener('click', () => { if (appeal(b.dataset.why, clean($('who').value)) !== 'no') show($('doc')); }));
 $('undo').addEventListener('click', () => { forget(); $('out').textContent = ''; draw(true); show($('doc')); });
 
 // 전달하기. 전달한 통지서만 회식 대장에 적는다.
@@ -167,4 +173,9 @@ function drawLedger() {
   }));
 }
 
+// 위원회 전화. 통화가 끝나면 종이에도 같은 결정이 남는다
+$('ring').addEventListener('click', () => ringUp({ notice: () => now, boss: () => (fired() ? st.by[MAX_APPEAL] || '세 번째 신청인' : ''), appeal, told: record, over: (sec) => { show($('doc')); if (sec) say(`통화 ${Math.floor(sec / 60) ? `${Math.floor(sec / 60)}분 ` : ''}${sec % 60}초. ${fired() ? '임명장이 나왔습니다.' : '전화로 통지했습니다.'}`); } }));
+
 restore(); draw(false);
+const last = location.pathname === boot.base && !location.search && ledger.recall();
+if (last) { $('n').value = Math.min(99, Math.max(2, +last.n || 8)); $('cap').value = comma(last.c || 30000); $('k').value = last.k || ''; if ([...$('r').options].some((o) => o.value === last.r)) { $('r').value = last.r; pick(last.r); } }

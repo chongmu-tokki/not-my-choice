@@ -10,16 +10,26 @@ let bad = 0;
 for (const path of PAGES) for (const width of WIDTHS) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, locale: 'ko-KR', isMobile: true, hasTouch: true });
   await page.goto(SITE + path, { waitUntil: 'networkidle' });
+  await report(page, path, width);
+  // 전화 화면도 같은 자로 잰다. 번호판과 끊기 단추가 한 화면에 들어와야 한다
+  if (path === '/r/seoul-gangnam/') {
+    await page.click('#ring'); await report(page, '전화: 기다리는 화면', width);
+    await page.click('#tnow'); await report(page, '전화: 울리는 화면', width);
+    await page.click('#tyes'); await report(page, '전화: 통화 화면', width);
+  }
+  await page.close();
+}
+async function report(page, name, width) {
   const r = await page.evaluate(() => {
+    const call = document.querySelector('dialog[open]'), root = call || document.body;
     const seen = (e) => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 1 && b.height > 1 && s.visibility !== 'hidden' && !e.closest('details:not([open]) > :not(summary)'); };
-    const texts = [...document.querySelectorAll('body *')].filter((e) => seen(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !/^(SCRIPT|STYLE|OPTION|OPTGROUP)$/.test(e.tagName));
+    const texts = [...root.querySelectorAll('*')].filter((e) => seen(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !/^(SCRIPT|STYLE|OPTION|OPTGROUP)$/.test(e.tagName));
     // 글 속에 섞인 링크는 줄 높이를 따르므로 단추와 칸만 잰다
-    const taps = [...document.querySelectorAll('button,select,input,.do a,summary')].filter(seen);
-    return { over: document.scrollingElement.scrollWidth - innerWidth, font: Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize))), tap: taps.length ? Math.floor(Math.min(...taps.map((e) => e.getBoundingClientRect().height))) : null };
+    const taps = [...root.querySelectorAll('button,select,input,.do a,summary')].filter(seen);
+    return { over: Math.max(document.scrollingElement.scrollWidth - innerWidth, call ? Math.max(call.scrollWidth - call.clientWidth, call.scrollHeight - call.clientHeight) : 0), font: Math.min(...texts.map((e) => parseFloat(getComputedStyle(e).fontSize))), tap: taps.length ? Math.floor(Math.min(...taps.map((e) => e.getBoundingClientRect().height))) : null };
   });
   const ok = r.over <= 0 && r.font >= 13 && (r.tap ?? 44) >= 44; if (!ok) bad++;
-  console.log(`${ok ? '통과' : '걸림'} ${String(width).padStart(3)}px ${path.padEnd(28)} 옆으로 넘침 ${Math.max(0, r.over)}px, 가장 작은 글자 ${r.font}px, 가장 낮은 단추 ${r.tap ?? '-'}px`);
-  await page.close();
+  console.log(`${ok ? '통과' : '걸림'} ${String(width).padStart(3)}px ${name.padEnd(28)} 넘침 ${Math.max(0, r.over)}px, 가장 작은 글자 ${r.font}px, 가장 낮은 단추 ${r.tap ?? '-'}px`);
 }
 await browser.close();
 process.exitCode = bad ? 1 : 0;

@@ -84,7 +84,13 @@ test('지난주와 결정이 달라지면 적는다', () => {
 });
 test('2차는 다음 날이 쉬는 날일 때만', () => {
   const fri = noticeHtml(decide(region, EVE), W), wed = noticeHtml(decide(region, { ...EVE, when: '2027-01-06T19:00' }), W);
-  assert.ok(fri.includes('2차를 허가합니다. 다음 날 1월 9일(토)은 쉬는 날(주말)입니다.')); assert.ok(wed.includes('2차는 허가하지 않습니다. 다음 날 1월 7일(목)은 출근하는 날입니다.'));
+  assert.ok(fri.includes('허가. 다음 날 1월 9일(토)은 쉬는 날(주말)') && fri.includes('2차를 허가합니다')); assert.ok(wed.includes('불허. 다음 날 1월 7일(목)은 출근하는 날') && wed.includes('2차는 허가하지 않습니다'));
+});
+test('통지서 앞면은 짧고, 근거는 별첨에 접혀 있다', () => {
+  const n = decide(region, EVE), h = noticeHtml(n, W), [front, annex] = h.split('<details'), seen = front.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(front.indexOf(n.it.name) < 700, '식당 이름이 맨 앞에 있다'); assert.ok(seen.length < 420, `앞면 글자 ${seen.length}`);
+  assert.ok(front.includes('<dt>탈락</dt>') && front.includes('총무는 이 결정에 관여하지 않았습니다. 끝.')); assert.ok(annex.includes('심사 경과') && annex.includes('회식장소 선정 규정'));
+  assert.ok(!/^ open/.test(annex), '별첨은 눌러야 펴진다');
 });
 test('통지서에 출처와 측정 주가 있고 태그가 새지 않는다', () => {
   const bad = structuredClone(region); bad.qs[0].list[0] = { id: 'x', name: '<img src=x onerror=1>', hits: 24, rank: 1, voters: 6 };

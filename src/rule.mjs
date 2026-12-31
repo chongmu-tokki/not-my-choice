@@ -42,7 +42,7 @@ export const NEAR = 5; // 다만 통과한 앞의 다섯 곳 안에서만 본다
 export const roomy = (it) => n(it, 'room') + n(it, 'group') > 0;
 
 // 한 곳을 심사한다. 걸린 사유를 모두 돌려준다. 비어 있으면 통과다.
-export const check = (it, o = {}) => CAUSES.map((c, i) => ({ ...c, no: i + 1 })).filter((c) => !c.off(o) && c.hit(it, o)).map((c) => ({ key: c.key, no: c.no, text: c.say(it), aside: c.aside }));
+export const check = (it, o = {}) => CAUSES.map((c, i) => ({ ...c, no: i + 1 })).filter((c) => !c.off(o) && c.hit(it, o)).map((c) => ({ key: c.key, no: c.no, short: c.short, text: c.say(it), aside: c.aside }));
 
 // 많이 나온 차례로 줄 선 목록을 심사해 통과한 곳을 정할 차례대로 세운다.
 // 일곱 명부터는 통과한 앞의 다섯 곳 가운데 ‘룸’이나 ‘단체’가 적힌 곳을 맨 앞으로 옮긴다.

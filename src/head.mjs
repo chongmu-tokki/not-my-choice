@@ -6,7 +6,7 @@ const APPEAL = '제가 고른 거 아닙니다. 이의 신청은 두 번까지 �
 
 // 어느 주소에 어떤 제목과 설명을 다는가. n은 그 페이지에 처음 떠 있는 통지서다.
 export const META = {
-  home: (n) => ({ path: '/', og: 'home', title: `${MINE}: 아무도 고르지 않은 회식 장소 결정 통지서`, desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 알려 주시면 AI 답변을 규정대로 심사해 통지서를 씁니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.', share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
+  home: (n) => ({ path: '/', og: 'home', title: `${MINE}: 아무도 고르지 않은 회식 장소 결정 통지서`, desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 고르면 AI 답변을 규정대로 심사해 통지서를 쓰고, 팀장님 앞에서 전화로 통보합니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.', share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
   // /r/{동네}/
   region: (n) => ({ path: `/r/${n.region.slug}/`, og: n.region.slug, title: `${n.region.name} 회식 장소: ${eun(n.it.name)} ${MINE}`, desc: `${n.region.name} 회식 장소 결정 통지서. AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 ${iga(n.it.name)} 뽑혔습니다. 측정 ${weekLabel(n.region.week)}, 출처 GenRank.com.`, share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
   // /r/{동네}/{korean|chinese|japanese|western}/

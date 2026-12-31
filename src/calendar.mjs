@@ -18,3 +18,23 @@ export function ics(n, url, now = new Date()) {
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT1H', 'DESCRIPTION:한 시간 뒤 회식입니다. 제가 고른 거 아닙니다.', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
 }
+
+// 매주 월요일 달력에 새 통지서가 들어오는 구독 파일. 동네마다 하나씩 만들고, 새 주를 받을 때마다 다시 만든다.
+// 휴대폰 달력이 이 주소를 스스로 다시 읽으므로 알림이나 회원 가입이 필요 없다. seen은 [{ week, n }], 새 주가 앞이다.
+const allDay = (d) => `${d.getUTCFullYear()}${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}`;
+export function feed(region, seen, site, now = new Date()) {
+  const url = `${site}/r/${region.slug}/`, name = `${region.name} 회식 장소(제가 고른 거 아닙니다)`;
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//chongmu-tokki//not-my-choice//KO', 'METHOD:PUBLISH', `X-WR-CALNAME:${text(name)}`, `NAME:${text(name)}`, 'REFRESH-INTERVAL;VALUE=DURATION:P1D', 'X-PUBLISHED-TTL:P1D'];
+  for (const { week, n } of seen) {
+    const day = (k) => allDay(new Date(Date.parse(`${week}T00:00:00Z`) + k * 864e5)); // 측정은 일요일에 하고 통지서는 월요일 아침에 나온다
+    L.push('BEGIN:VEVENT', `UID:${week}-${region.slug}@not-my-choice`, `DTSTAMP:${stamp(now)}`, `DTSTART;VALUE=DATE:${day(1)}`, `DTEND;VALUE=DATE:${day(2)}`, 'TRANSP:TRANSPARENT',
+      `SUMMARY:${text(`이번 주 ${region.name} 회식 장소: ${n.it.name}`)}`, `DESCRIPTION:${text(`AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 곳입니다 (GenRank.com, ${weekLabel(week)}).${n.moved ? ` 지난주에는 ${n.moved.name}.` : ''}\n제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다.\n${url}`)}`, `URL:${url}`, 'END:VEVENT');
+  }
+  return [...L, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+// 구독 주소. 아이폰과 맥은 webcal을 누르면 달력이 열린다. 구글 캘린더는 휴대폰 앱에서 새 달력을 구독할 수 없어서 컴퓨터에서 받는다.
+export const feedUrl = (site, slug) => `${site}/r/${slug}/calendar.ics`;
+export function feedHtml(region, site) {
+  const at = feedUrl(site, region.slug).replace(/^https?:/, 'webcal:');
+  return `매주 월요일, 새 통지서를 달력으로 받기: <a href="${at}">아이폰·맥 달력</a> <a href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(at)}" target="_blank" rel="noopener">구글 캘린더(컴퓨터에서)</a>`;
+}
