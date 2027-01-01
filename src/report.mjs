@@ -1,6 +1,6 @@
 // 동네 자료를 모두 모아 조사 보고서를 만든다. 문장 안의 숫자도 모두 여기서 센다.
 import { check, CAUSES, plain, USUAL } from './rule.mjs';
-import { decide, esc, KINDS, lastWeek, questionUrl, weekLabel } from './notice.mjs';
+import { decide, esc, KINDS, lastWeek, questionUrl, see, weekLabel } from './notice.mjs';
 
 const pick = (r, kind) => r.qs.find((q) => q.kind === kind && q.list.length);
 const has = (it, k) => (it.words?.[k] || 0) > 0;
@@ -58,7 +58,7 @@ export function headline(s) {
 
 const link = (q, text) => `<a href="${questionUrl(q.slug)}" rel="noopener">${esc(text)}</a>`;
 const LABEL = { room: '룸', group: '단체, 회식', book: '예약', park: '주차', drink: '술', wait: '웨이팅', dear: '비싸다', cheap: '가성비' };
-const rooms = (q) => q.list.filter((it) => has(it, 'room')).map((it) => `<em>${esc(it.name)}</em>`).join(', ') || '룸이 적힌 곳 없음';
+const rooms = (q) => q.list.filter((it) => has(it, 'room')).map((it) => `<em>${see(it)}</em>`).join(', ') || '룸이 적힌 곳 없음';
 
 export function reportHtml(s, week, base) {
   const h = [];
@@ -78,10 +78,10 @@ export function reportHtml(s, week, base) {
   h.push(`<section class="find"><h2>${s.best ? '2. ' : ''}맛집 1등 ${s.firsts.length}곳 가운데 ${s.out.length}곳이 회식 심사에서 탈락했습니다</h2>
 <p><a href="${base}rule/">회식장소 선정 규정</a> 제3조에 비추어 여덟 명이 한 사람 3만 원으로 저녁에 가는 회식을 심사했습니다. 맛이 없다는 뜻이 아닙니다. 너무 인기가 많거나, 너무 빨리 먹게 되거나, 분위기가 너무 좋은 곳입니다.</p>
 <ul class="tally">${s.causes.map((c) => `<li><b>${c.n}</b>${c.short}</li>`).join('')}</ul>
-<details><summary>동네 ${s.firsts.length}곳의 심사 결과 모두 보기</summary><ul class="all">${s.firsts.map((f) => `<li><b class="${f.fails.length ? 'no' : 'yes'}">${f.fails.length ? '탈락' : '통과'}</b><span><a href="${base}r/${f.region.slug}/">${esc(f.region.name)}</a> ${esc(f.it.name)}, ${link(f.q, `답변 ${f.q.asked}개 가운데 ${f.it.hits}개`)}${f.fails.length ? `<br>${esc(f.fails.map((x) => x.text).join(', '))}` : ''}</span></li>`).join('')}</ul></details></section>`);
+<details><summary>동네 ${s.firsts.length}곳의 심사 결과 모두 보기</summary><ul class="all">${s.firsts.map((f) => `<li><b class="${f.fails.length ? 'no' : 'yes'}">${f.fails.length ? '탈락' : '통과'}</b><span><a href="${base}r/${f.region.slug}/">${esc(f.region.name)}</a> ${see(f.it)}, ${link(f.q, `답변 ${f.q.asked}개 가운데 ${f.it.hits}개`)}${f.fails.length ? `<br>${esc(f.fails.map((x) => x.text).join(', '))}` : ''}</span></li>`).join('')}</ul></details></section>`);
   if (s.moved.length) h.push(`<section class="find"><h2>${s.best ? '3. ' : ''}한 주 사이에 회식 장소가 바뀐 동네 ${s.moved.length}곳</h2>
 <p>지난주 자료와 이번 주 자료를 같은 규정으로 심사했습니다. ${s.seen}곳 가운데 ${s.moved.length}곳의 통지서가 바뀌었습니다. 총무는 아무것도 하지 않았습니다.</p>
-<ul class="all">${s.moved.map((m) => `<li><span><a href="${base}r/${m.region.slug}/">${esc(m.region.name)}</a><br>${esc(m.from.it.name)} → <b>${esc(m.to.it.name)}</b>, ${link(m.to.q, `답변 ${m.to.q.asked}개 가운데 ${m.to.it.hits}개`)}</span></li>`).join('')}</ul></section>`);
+<ul class="all">${s.moved.map((m) => `<li><span><a href="${base}r/${m.region.slug}/">${esc(m.region.name)}</a><br>${see(m.from.it)} → <b>${see(m.to.it)}</b>, ${link(m.to.q, `답변 ${m.to.q.asked}개 가운데 ${m.to.it.hits}개`)}</span></li>`).join('')}</ul></section>`);
   h.push(`<section class="find"><h2>세는 법</h2>
 <p>식당은 최근 네 주 동안 이름이 나온 답변이 많은 차례로 질문마다 다섯 곳까지 봅니다. ‘룸’ 같은 낱말은 이번 주 답변만 봅니다. 답변에서 식당 이름이 나온 줄과 바로 다음 두 줄을 그 식당 이야기로 보고, 낱말이 적힌 답변이 하나라도 있으면 셉니다. ‘웨이팅 없이’처럼 뜻이 반대인 말은 뺍니다.</p>
 <p><b>답변에 룸이 적혔다는 것이지, 룸이 있다는 것을 확인한 것은 아닙니다.</b> 거꾸로 답변에 없어도 룸이 있을 수 있습니다. 예약 전화에서 한 번 더 물어보십시오.</p>

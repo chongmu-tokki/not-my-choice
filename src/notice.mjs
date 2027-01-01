@@ -103,21 +103,22 @@ export function decide(region, opt = {}) {
   const told = new Set(); // 같은 설명은 한 번만 붙인다
   const verdict = (r) => r.fails.map((f) => { const once = !told.has(f.key); told.add(f.key); return once ? `${f.text}. ${f.aside}` : f.text; }).join('. ');
   const log = kept ? [] : rows.filter((r) => r !== now && (back(r) || r.no < now.no)).map((r) => ({
-    name: r.it.name, hits: r.it.hits, asked: r.it.q.asked, slug: r.it.q.slug, kind: KINDS[r.it.q.kind],
+    id: r.it.id, name: r.it.name, hits: r.it.hits, asked: r.it.q.asked, slug: r.it.q.slug, kind: KINDS[r.it.q.kind],
     state: back(r) ? '취소' : r.fails.length ? '탈락' : '미룸', short: r.fails[0]?.short || '', last: r.fails.some((f) => f.key === 'last'),
     text: back(r) ? '이의 신청을 받아들임' : r.fails.length ? verdict(r) : '답변에 ‘룸’이나 ‘단체’가 적힌 곳을 먼저 정함'
   }));
   // 같은 조건으로 지난주 자료를 심사했을 때와 장소가 다르면 적는다
   const old = !step && !kept && lastWeek(region), was = old && decide(old, { ...opt, used: [], by: [], pin: '', week: '' });
-  const moved = was && !was.empty && plain(was.it.name) !== plain(it.name) ? { name: was.it.name, week: old.week } : null;
-  const notes = moved ? [`${weekLabel(moved.week)} 자료로는 ${moved.name}${tail(moved.name) ? '이었' : '였'}습니다. 한 주 사이에 AI의 답이 바뀌었습니다.`] : [];
+  const moved = was && !was.empty && plain(was.it.name) !== plain(it.name) ? { id: was.it.id, name: was.it.name, week: old.week } : null;
+  // 알아 둘 것. 줄마다 그 말이 나온 GenRank.com 페이지를 같이 둔다
+  const notes = moved ? [{ text: `${weekLabel(moved.week)} 자료로는 ${moved.name}${tail(moved.name) ? '이었' : '였'}습니다. 한 주 사이에 AI의 답이 바뀌었습니다.`, href: placeUrl(moved.id) }] : [];
   const asked = new Set(); // 같은 부탁은 한 번만 한다
-  for (const s of it.also || []) if (ALSO[s] && !asked.has(ALSO[s][1])) { asked.add(ALSO[s][1]); notes.push(`이곳은 ‘${s === 'date' ? region.name + ' ' : ''}${ALSO[s][0]}’ 답변에도 나옵니다. ${ALSO[s][1]}`); }
-  for (const [k, [word, ask]] of Object.entries(WORD_LINES)) if (it.words?.[k]) notes.push(`이번 주 답변 ${it.words[k]}개가 이곳 이야기에 ‘${word}’${tail(word) ? '을' : '를'} 적었습니다. ${ask}`);
-  if (it.hits * 2 <= q.asked) notes.push('과반은 아닙니다. 그래도 규정대로 정한 곳입니다.');
+  for (const s of it.also || []) if (ALSO[s] && !asked.has(ALSO[s][1])) { asked.add(ALSO[s][1]); notes.push({ text: `이곳은 ‘${s === 'date' ? region.name + ' ' : ''}${ALSO[s][0]}’ 답변에도 나옵니다. ${ALSO[s][1]}`, href: questionUrl(s === 'date' ? `places-dining--${region.slug}--date-dining` : s) }); }
+  for (const [k, [word, ask]] of Object.entries(WORD_LINES)) if (it.words?.[k]) notes.push({ text: `이번 주 답변 ${it.words[k]}개가 이곳 이야기에 ‘${word}’${tail(word) ? '을' : '를'} 적었습니다. ${ask}`, href: questionUrl(q.slug) });
+  if (it.hits * 2 <= q.asked) notes.push({ text: '과반은 아닙니다. 그래도 규정대로 정한 곳입니다.' });
   const cafe = region.cafe?.list?.[0];
   return {
-    cafe: cafe && { name: cafe.name, hits: cafe.hits, asked: region.cafe.asked, slug: region.cafe.slug, text: region.cafe.text },
+    cafe: cafe && { id: cafe.id, name: cafe.name, hits: cafe.hits, asked: region.cafe.asked, slug: region.cafe.slug, text: region.cafe.text },
     region, opt, step, it, q, log, tag: tag(it.name), kept: !!kept, left: line.length - 1,
     kind: KINDS[q.kind] || '식당', notes: notes.slice(0, 3),
     why: `AI ${services(q.services)}에 네 주 동안 물은 답변 ${q.asked}개 가운데 ${it.hits}개에 이름이 나왔습니다.`,
@@ -127,10 +128,17 @@ export function decide(region, opt = {}) {
 }
 
 export const weekLabel = (w) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(w || ''); return m ? `${+m[2]}월 ${+m[3]}일 주` : ''; };
-export const questionUrl = (slug) => `https://www.genrank.com/ko-kr/q/${encodeURIComponent(slug)}`;
+// 자료가 나온 GenRank.com 페이지. 질문, 식당, 음식 종류마다 주소가 하나씩 있다.
+const WEB = 'https://www.genrank.com/ko-kr';
+export const questionUrl = (slug) => `${WEB}/q/${encodeURIComponent(slug)}`;
+export const placeUrl = (id) => `${WEB}/e/${encodeURIComponent(id)}`;
+export const kindUrl = (kind, region) => `${WEB}/c/places-dining${kind === 'any' ? '' : `-${kind}`}${region ? `/r/${encodeURIComponent(region)}` : ''}`;
+// 식당 이름에 그 식당의 GenRank.com 페이지를 건다
+export const see = (it, text = it.name) => (it.id ? `<a href="${placeUrl(it.id)}" rel="noopener">${esc(text)}</a>` : esc(text));
 
 const names = (by = []) => by.map((b) => b || '이름 없음');
 // 이의 신청 기록. 사유와 신청인은 주소에 실려 다닌다.
+export const PRICE = ['이의는 두 번까지 무료입니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.', '이의는 한 번 더 받습니다. 그다음에 신청하신 분은 다음 총무가 됩니다.', '무료 이의는 끝났습니다. 지금부터 신청하시는 분은 다음 총무가 됩니다.'];
 export const appeals = (opt = {}) => (opt.used || []).slice(0, MAX_APPEAL).map((k, i) => ({ who: names(opt.by)[i] || '이름 없음', why: REASONS[k]?.why || '' }));
 
 export function chatText(n, week, url) {
@@ -144,7 +152,7 @@ export function chatText(n, week, url) {
   else if (n.cafe) L.push(`2차(가실 분만): ${n.cafe.name}`);
   for (const a of appeals(n.opt).slice(0, n.step)) L.push(`이의 신청: ${a.who} (${a.why})`);
   L.push(`이유: AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나왔습니다 (GenRank.com, ${weekLabel(week)})`);
-  L.push('제가 고른 거 아닙니다.');
+  L.push(`제가 고른 거 아닙니다. ${PRICE[n.step]}`);
   if (url) L.push(`통지서 보기, 이의 신청: ${url}`);
   return L.join('\n');
 }
@@ -157,20 +165,26 @@ function logHtml(n) {
   const must = (r) => r.state === '취소' || r.last, few = n.log.filter((r) => !must(r)).slice(0, Math.max(1, SHOW - n.log.filter(must).length));
   const show = n.log.filter((r) => must(r) || few.includes(r)), more = n.log.filter((r) => !show.includes(r));
   const count = ['탈락', '미룸'].map((s) => [s, more.filter((r) => r.state === s).length]).filter(([, c]) => c).map(([s, c]) => `${s} ${c}곳`).join(', ');
-  return `<li>심사 경과(GenRank.com 답변에 많이 나온 차례)<ul class="log">${show.map((r) => `<li><b class="${r.state === '탈락' ? 'no' : 'hold'}">${r.state}</b><span><em>${esc(r.name)}</em> ${r.kind}, ${ask(r, `답변 ${r.asked}개 가운데 ${r.hits}개`)}<br>${esc(r.text)}</span></li>`).join('')}${count ? `<li class="more">그 밖에 ${count}</li>` : ''}</ul></li>`;
+  return `<li>심사 경과(GenRank.com 답변에 많이 나온 차례). 식당 이름과 답변 수를 누르면 그 자료가 나온 GenRank.com 페이지가 열립니다.<ul class="log">${show.map((r) => `<li><b class="${r.state === '탈락' ? 'no' : 'hold'}">${r.state}</b><span><em>${see(r)}</em> ${r.kind}, ${ask(r, `답변 ${r.asked}개 가운데 ${r.hits}개`)}<br>${esc(r.text)}</span></li>`).join('')}${count ? `<li class="more">그 밖에 ${count}</li>` : ''}</ul></li>`;
 }
 
-// 통지서 앞면에는 결정과 까닭만 적는다. 탈락한 곳은 이름과 사유를 한 줄로 줄이고, 답변 수와 원문 링크는 별첨에 적는다.
+// 통지서 앞면에는 결정과 까닭만 적는다. 탈락한 곳은 이름과 사유를 한 줄로 줄이고, 답변 수는 별첨에 적는다.
 const FRONT = 3;
 function outRow(n) {
   const out = n.log.filter((r) => r.state === '탈락'), more = out.length - FRONT;
-  return out.length ? `<div class="row"><dt>탈락</dt><dd>${out.slice(0, FRONT).map((r) => `${esc(r.name)}<i>(${r.short})</i>`).join(', ')}${more > 0 ? ` 외 ${more}곳` : ''}</dd></div>` : '';
+  return out.length ? `<div class="row"><dt>탈락</dt><dd>${out.slice(0, FRONT).map((r) => `${see(r)}<i>(${r.short})</i>`).join(', ')}${more > 0 ? ` 외 ${more}곳` : ''}</dd></div>` : '';
 }
 export const SEAL = '<i class="seal" aria-hidden="true"><b>제가</b><b>고른거</b><b>아닙니다</b></i>';
 
+// 결재란 자리에 이의 신청란을 둔다. 신청할 때마다 이름이 한 칸씩 차고, 세 번째 칸에 적히는 사람이 다음 총무다.
+export function boxesHtml(by, done = false) {
+  const cell = (i) => (by[i] ? `<b>${esc(by[i])}</b>` : i === MAX_APPEAL ? '<em>다음<br>총무</em>' : '');
+  return `<a class="boxes" href="${done ? '#doc' : '#slip'}"><small class="only">이의 신청란: 지금까지 ${by.length}건. 세 번째로 신청하는 분이 다음 총무가 됩니다.</small><u>이의</u>${[0, 1, 2].map((i) => `<span${i === MAX_APPEAL ? ' class="third"' : ''}><i>${i + 1}</i>${cell(i)}</span>`).join('')}</a>`;
+}
+
 export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' } = {}) {
   if (n.empty) return emptyHtml(esc(n.region.name));
-  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind} · ${ask(n.q, `AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개`)}에 나온 곳</span></dd></div>`];
+  const rows = [`<div class="row place"><dt>장소</dt><dd><strong>${esc(n.it.name)}</strong><span>${esc(where(n.region))} · ${n.kind} · AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 곳</span><span>GenRank.com에서 보기: ${n.it.id ? `${see(n.it, '이 식당')}, ` : ''}${ask(n.q, '이 질문')}, <a href="${kindUrl(n.q.kind, n.region.slug)}" rel="noopener">${esc(n.region.name)} ${n.q.kind === 'any' ? '식당' : `${n.kind}당`}</a></span></dd></div>`];
   if (n.when) rows.push(`<div class="row"><dt>일시</dt><dd>${n.when}</dd></div>`);
   if (n.people) rows.push(`<div class="row"><dt>인원</dt><dd>${n.people}명</dd></div>`);
   if (n.cap) rows.push(`<div class="row"><dt>예산</dt><dd>한 사람 ${won(n.cap)}원까지${n.fare ? `<span class="fare">${n.fare.short}</span>` : ''}</dd></div>`);
@@ -180,12 +194,12 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' }
   // 별첨
   const li = [`<li>관련: <a href="${base}rule/">회식장소 선정 규정</a>, GenRank.com의 질문 ${ask(n.q, `“${n.q.text}”`)}</li>`, `<li>정한 이유: ${n.order}</li>`, logHtml(n)];
   if (n.fare) li.push(`<li>예산: ${n.fare.basis}(<a href="${FARE.url}" rel="noopener">${FARE.from} ${FARE.month}</a>). ${n.fare.says}${n.people ? ` ${n.people}명이면 모두 ${won(n.cap * n.people)}원까지입니다.` : ''}</li>`);
-  if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`);
-  const cafe = n.cafe && `<b>${esc(n.cafe.name)}</b>`, src = n.cafe && ` (${ask(n.cafe, `“${n.cafe.text}” 답변 ${n.cafe.asked}개 가운데 ${n.cafe.hits}개`)})`;
+  if (n.notes.length) li.push(`<li>알아 둘 것<ul>${n.notes.map((x) => `<li>${esc(x.text)}${x.href ? ` <a href="${x.href}" rel="noopener">GenRank.com에서 보기</a>` : ''}</li>`).join('')}</ul></li>`);
+  const cafe = n.cafe && `<b>${see(n.cafe)}</b>`, src = n.cafe && ` (${ask(n.cafe, `“${n.cafe.text}” 답변 ${n.cafe.asked}개 가운데 ${n.cafe.hits}개`)})`;
   if (n.next && !n.next.off) li.push(`<li>2차는 허가하지 않습니다.${n.cafe ? ` 커피 한 잔까지는 봐 드립니다: ${cafe}${src}` : ''}</li>`);
   else if (n.cafe) li.push(`<li>2차를 허가합니다. 가실 분만 ${cafe}${ro(n.cafe.name).slice(n.cafe.name.length)} 가십시오${src}. 총무는 1차까지만 갑니다.</li>`);
   return `<article class="paper" aria-label="회식 장소 결정 통지서">
-<header><p class="org">${esc(team)} 회식장소결정위원회</p>
+<header><div class="cap"><p class="org">${esc(team)} 회식장소 결정위원회</p>${boxesHtml(appeals(n.opt).slice(0, n.step).map((a) => a.who))}</div>
 <dl class="to"><div><dt>수신</dt><dd>${esc(team)} 전원</dd></div><div><dt>제목</dt><dd>회식 장소 ${n.step ? `재결정(${n.step + 1}차)` : '결정'} 통지</dd></div></dl></header>
 <dl class="rows">${rows.join('')}</dl>
 <p class="not-me">총무는 이 결정에 관여하지 않았습니다. 끝.</p>
@@ -195,14 +209,36 @@ export function noticeHtml(n, week, { team = '우리 팀', no = '', base = '/' }
 <p>시행 회식-${esc(no || week)} · 측정 ${weekLabel(week)} · 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a></p></footer></article>`;
 }
 
-// 세 번째로 이의를 신청한 사람에게 가는 임명장
-export const letterText = (who, url) => `[임명장]\n성명: ${who || '세 번째 신청인'}\n위 사람은 회식 장소에 세 번째로 이의를 신청하였으므로 규정 제6조에 따라 다음 회식 총무로 임명합니다.\n장소는 직접 고르시기 바랍니다.${url ? `\n${url}` : ''}`;
-export function letterHtml(who, region, { base = '/' } = {}) {
-  return `<article class="paper letter" aria-label="총무 임명장"><p class="org big">임 명 장</p>
-<dl class="to"><div><dt>성명</dt><dd>${esc(who || '세 번째 신청인')}</dd></div><div><dt>직책</dt><dd>다음 회식 총무</dd></div></dl>
-<p>위 사람은 ${esc(region.name)} 회식 장소에 세 번째로 이의를 신청하였으므로 <a href="${base}rule/">회식장소 선정 규정</a> 제6조에 따라 다음 회식 총무로 임명합니다.</p>
-<p>다음 장소는 직접 고르시기 바랍니다. 거절은 이의 신청으로 보지 않습니다. 고르기 어려우면 <a href="${base}">통지서에 맡기십시오</a>.</p>
-<p class="sign"><span>회식장소결정위원회${SEAL}</span></p></article>`;
+// 세 번째로 이의를 신청하면 장소가 아니라 총무가 바뀐다. 새 총무에게는 임명장과 인수인계서가 같이 간다.
+export const boss = (n) => n.opt.by?.[MAX_APPEAL] || '세 번째 신청인';
+// 새 총무가 이어받을 심사 차례. 이번에 가는 곳과 이의가 나온 곳은 뺀다
+const done = (n) => [n.tag, ...(n.opt.cut || [])];
+export function nextUp(n, count = 3) {
+  const { order, rows } = examine(candidates(n.region, n.opt.only), { ...n.opt, skip: done(n) });
+  return (order.length ? order : rows).filter((r) => !done(n).includes(tag(r.it.name))).slice(0, count).map((r) => r.it);
+}
+// 새 총무의 첫 통지서. 동네, 인원, 예산과 지난번에 나온 곳이 주소에 실려 간다
+export const handUrl = (n, base = '/') => `${base}r/${n.region.slug}/${n.opt.only ? `${n.opt.only}/` : ''}?${new URLSearchParams({ n: n.people || 8, c: n.cap || 0, x: done(n).join('.') })}`;
+export const terms = (n) => [where(n.region) + (n.opt.only ? ` ${n.kind}` : ''), n.people && `${n.people}명`, n.cap && `한 사람 ${won(n.cap)}원까지`].filter(Boolean).join(', ');
+// 총무가 가장 많이 들은 말. 총무를 뺀 사람 수만큼 넘겨준다
+const ANY = '저는 아무거나요';
+export const FREE = `전임 총무는 오늘부터 “${ANY}”라고 말할 수 있습니다.`;
+
+export function letterText(n, url) {
+  const [next] = nextUp(n, 1);
+  return [`[총무 인사 발령]`, `다음 총무: ${boss(n)} (세 번째 이의 신청인)`, `이번 장소: ${n.it.name}. 세 번째 이의로는 바뀌지 않습니다.`, `인수인계: ${terms(n)}.${next ? ` 다음 심사는 ${next.name}부터입니다.` : ''}`, FREE, ...(url ? [`임명장과 인수인계서: ${url}`] : [])].join('\n');
+}
+export function letterHtml(n, { base = '/' } = {}) {
+  const who = esc(boss(n)), old = appeals(n.opt).slice(0, n.step), cut = n.log.filter((r) => r.state === '취소'), next = nextUp(n);
+  const gave = (r) => old[n.opt.cut.indexOf(tag(r.name))], row = (k, v) => `<div class="row"><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<article class="paper letter" aria-label="총무 임명장"><div class="cap"><p class="org big">임 명 장</p>${boxesHtml([...appeals(n.opt).map((a) => a.who), boss(n)], true)}</div>
+<dl class="to"><div><dt>성명</dt><dd>${who}</dd></div><div><dt>직책</dt><dd>다음 회식 총무</dd></div></dl>
+<p>위 사람은 ${esc(n.region.name)} 회식 장소에 세 번째로 이의를 신청하였으므로 <a href="${base}rule/">회식장소 선정 규정</a> 제6조에 따라 다음 회식 총무로 임명합니다. 거절은 이의 신청으로 보지 않습니다.</p>
+<p class="sign"><span>회식장소결정위원회${SEAL}</span></p></article>
+<article class="paper hand" aria-label="총무 인수인계서"><p class="org big">총무 인수인계서</p>
+<dl class="rows">${row('이번', `<b>${see(n.it)}</b>에서 그대로 합니다. 세 번째 이의로는 장소가 바뀌지 않습니다.`)}${row('조건', esc(terms(n)))}${cut.length ? row('주의', `${cut.map((r) => `${see(r)}<i>(${esc(gave(r)?.why || '이의')})</i>`).join(', ')}. 이미 이의가 나온 곳입니다.`) : ''}${row('차례', next.length ? `다음 심사는 이 차례로 합니다.<ol>${next.map((it) => `<li>${see(it)}<i>(${KINDS[it.q.kind]}, ${ask(it.q, `답변 ${it.q.asked}개 가운데 ${it.hits}개`)})</i></li>`).join('')}</ol><span class="from">이름과 답변 수를 누르면 GenRank.com의 그 페이지가 열립니다.</span>` : '남은 곳이 없습니다. 옆 동네를 보십시오.')}${row('물품', `계산대 옆자리, 영수증 봉투${n.people > 2 ? `, “${ANY}”라는 답 ${n.people - 1}개` : ''}`)}</dl>
+<p class="not-me">${FREE} 끝.</p>
+<p class="open"><a href="${esc(handUrl(n, base))}">새 총무의 첫 통지서 열기</a></p></article>`;
 }
 
 // 같은 동네의 음식별 통지서로 가는 링크. 음식마다 주소가 따로 있다.
@@ -217,7 +253,7 @@ export function howHtml(region, kind = '', base = '/') {
   if (!top3.length) return '';
   const used = kind ? region.qs.filter((q) => q.kind === kind) : region.qs;
   const qs = used.map((q) => ask(q, `“${q.text}”`)).join(', ');
-  const top = top3.map((c) => `${esc(c.name)}(${KINDS[c.q.kind]}) ${c.hits}번`).join(', ');
+  const top = top3.map((c) => `${see(c)}(${KINDS[c.q.kind]}) ${c.hits}번`).join(', ');
   return `<p>GenRank.com은 매주 AI ${services(used[0].services)}에 같은 질문을 하고 답변에 나온 이름을 적어 둡니다. 네 주를 합치면 질문 하나에 답변이 ${used[0].asked}개입니다. 여기서는 ${esc(region.name)}의 질문 ${used.length}개를 씁니다: ${qs}.</p>
 <p>${weekLabel(region.week)}까지 네 주 동안의 답변에서 이름이 가장 많이 나온 곳은 ${top}입니다. 이 차례대로 <a href="${base}rule/">회식장소 선정 규정</a>에 비추어 보고, 처음 통과한 곳으로 정합니다. ‘탈락’은 여럿이 회식하기에 맞지 않는다는 뜻이고 맛이나 가격을 잰 것이 아닙니다. GenRank.com이 매기는 점수 순위와도 다를 수 있습니다. 여기서는 이름이 나온 답변의 수와, 답변에 적힌 낱말만 셉니다.</p>
 <p>출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a>, 측정 ${weekLabel(region.week)}. 새 주의 측정이 끝나면 이 페이지도 새로 만들어집니다.</p>`;

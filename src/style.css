@@ -25,6 +25,7 @@ button,input,select{font:inherit;color:inherit}
 .top{display:flex;gap:10px;align-items:flex-end;justify-content:space-between}
 h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo","Batang",serif;color:var(--foil);letter-spacing:-.02em}
 .lead{margin:10px 0 0;max-width:27em;color:#e3dfd2}
+.lead b{color:#fff}
 .rabbit{width:100px;height:auto;flex:none;margin:-60px 8px -4px 0}
 .memo{position:relative;display:inline-block;margin:0 0 18px;padding:9px 16px 10px;background:var(--memo);color:var(--pencil);font:24px/1.25 "Nanum Pen Script","Nanum Pen",cursive;transform:rotate(-1.6deg);box-shadow:0 3px 0 rgba(0,0,0,.22)}
 .ask{margin:20px 0 24px;font-size:18px;line-height:2.4}
@@ -36,13 +37,26 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .ask #cap{width:5.6em;text-align:right}
 @supports (field-sizing:content){.ask select,.ask #n,.ask #cap{field-sizing:content;width:auto}.ask #n{min-width:2.2em;text-align:center}.ask #cap{min-width:3em}}
 .ask input[type=datetime-local]{width:14em;max-width:100%;color-scheme:dark}
-.paper{position:relative;background:var(--paper);color:var(--ink);padding:26px 20px 18px;box-shadow:0 14px 0 -6px rgba(0,0,0,.18),0 2px 0 #cfcabb;font-family:"Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:16.5px;line-height:1.72}
+.paper{position:relative;background:var(--paper);color:var(--ink);padding:26px 20px 18px;box-shadow:0 14px 0 -6px rgba(0,0,0,.18),0 2px 0 #cfcabb;font-family:"Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:16.5px;line-height:1.72;overflow-x:clip}
 .paper a{text-decoration-color:var(--rule);text-underline-offset:3px}
 .paper .org{margin:2px 0 16px;text-align:center;font-weight:800;font-size:21px;letter-spacing:.02em}
+/* 결재란 자리에 놓은 이의 신청란. 빈 종이에 인쇄된 칸은 검정, 사람이 적은 이름은 펜 글씨, 세 번째 칸만 관인 색이다 */
+.cap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.cap .org{flex:1;min-width:5.2em;margin:0;text-align:left;font-size:20px;line-height:1.36}
+.boxes{flex:none;display:flex;color:var(--ink);text-decoration:none}
+.only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.boxes u{display:flex;align-items:center;width:22px;padding:0 4px;border:1.5px solid var(--ink);border-right:0;font-size:13px;line-height:1.3;text-decoration:none;word-break:break-all}
+.boxes span{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:64px;padding-top:18px;border:1.5px solid var(--ink);border-right:0;text-align:center}
+.boxes span:last-child{border-right:1.5px solid var(--ink)}
+.boxes i{position:absolute;top:0;left:0;right:0;border-bottom:1px solid var(--rule);font-style:normal;font-size:13px;line-height:18px}
+.boxes b{width:min-content;max-width:44px;max-height:44px;overflow:hidden;color:var(--pencil);font:400 21px/1 "Nanum Pen Script","Nanum Pen",cursive;word-break:keep-all;overflow-wrap:break-word}
+.boxes em{color:var(--seal);font-style:normal;font-weight:800;font-size:15px;line-height:1.25}
+.boxes .third{background:#fbe9e5}
 .paper dl{margin:0}
 .paper .to>div,.paper footer dl>div{display:flex;gap:12px}
 .paper dt{flex:none;font-weight:400}
 .paper dd{margin:0}
+.paper p,.paper dd{text-wrap:pretty}
 .paper .to{padding-bottom:12px;border-bottom:2px solid var(--ink)}
 .paper .to>div:last-child{font-weight:800}
 .paper .to>div:last-child dt{font-weight:800}
@@ -53,14 +67,24 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .paper .row:first-child{border-top:0}
 .paper .row dt{width:2.2em}
 .paper .row i{margin-left:2px;font-style:normal;color:#5b574f}
+.paper .row ol{margin:2px 0 4px;padding-left:1.3em}
+.paper .row .from{display:block;font-size:14.5px;color:#5b574f}
+.paper .hand{margin-top:18px}
+#doc .paper+.paper{margin-top:18px}
+.paper .org.big{font-size:27px;letter-spacing:.06em}
+.hand .org.big{margin-bottom:14px;text-align:left}
+.paper .open{margin:16px 0 8px}
+.paper .open a{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;background:var(--cover);color:#f3efe4;font:700 16px/1.3 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-decoration:none}
 .paper .place{align-items:baseline;padding:12px 0 10px}
 .paper .place strong{display:block;font-size:clamp(25px,7.4vw,36px);font-weight:800;line-height:1.24}
 .paper .place span,.paper .fare{display:block;color:#5b574f}
+.paper .place a{white-space:nowrap}
 .paper .fare{font-size:.95em}
 .paper .not-me{margin:14px 0 0}
 .paper .body ul{margin:4px 0 0;padding-left:1.1em;list-style:"- "}
 .paper .sign{margin:32px 0 30px;text-align:center;font-weight:800;font-size:22px}
 .paper .sign span{position:relative;display:inline-block}
+@media (max-width:359px){.paper .sign{padding-right:44px}}
 .seal{position:absolute;left:calc(100% - 26px);top:50%;width:76px;height:76px;transform:translateY(-54%) rotate(-4deg);border:4px solid var(--seal);color:var(--seal);display:flex;flex-direction:column;justify-content:center;align-items:center;font-style:normal;font-size:17px;line-height:1.22;letter-spacing:.02em;mix-blend-mode:multiply}
 .seal b{font-weight:800}
 .stamp .seal{animation:st .26s cubic-bezier(.2,1.4,.4,1) both}
@@ -81,7 +105,15 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .now:empty{display:none}
 .first button{justify-content:center}
 .do .plain{min-height:46px;padding:0 14px;background:transparent;color:#f3efe4;box-shadow:inset 0 0 0 1.5px rgba(243,239,228,.55)}
-.slip{margin:30px 0 0;padding:18px 18px 20px;background:#f6d9d3;color:var(--ink)}
+.slip{margin:30px 0 0;color:var(--ink)}
+.slip .form{position:relative;padding:18px 18px 20px;background:#f6d9d3}
+/* 이의 신청서 뒤에 꽂힌 빈 임명장. 이의가 쌓일수록 밖으로 나온다 */
+.blank{display:flex;flex-direction:column;gap:5px;height:50px;margin:0 16px;padding:12px 18px 0;overflow:hidden;background:var(--paper);transform:rotate(-.7deg);transform-origin:50% 100%;font-family:"Nanum Myeongjo","AppleMyungjo","Batang",serif;font-size:15px;transition:height .5s cubic-bezier(.2,.9,.3,1)}
+.blank b{font-size:20px;letter-spacing:.06em}
+.blank i{display:inline-block;width:8em;height:1.1em;border-bottom:1.5px solid var(--seal);vertical-align:bottom}
+.slip[data-step="1"] .blank{height:82px}
+.slip[data-step="2"] .blank{height:112px}
+.slip.over .blank{display:none}
 .slip h2{margin:0 0 2px;font:800 21px/1.4 "Nanum Myeongjo","AppleMyungjo","Batang",serif}
 .slip p{margin:0 0 12px}
 .slip .why{display:flex;flex-wrap:wrap;gap:8px}
@@ -101,7 +133,7 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .slip .who{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .slip .who input{width:10em;height:44px;padding:0 8px;border:0;border-bottom:1.5px solid var(--ink);border-radius:0;background:transparent}
 .slip .undo{margin-top:12px;min-height:44px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.slip.over .why,.slip.over .who,.slip.over>p{display:none}
+.slip.over .why,.slip.over .who,.slip.over p{display:none}
 .fresh{margin:-8px 0 20px;color:var(--memo)}
 .fresh:empty{display:none}
 .ledger{margin:26px 0 0;padding:16px 18px;border:1.5px solid rgba(217,183,101,.55)}
@@ -167,9 +199,12 @@ h1{margin:0;font:800 clamp(30px,8.6vw,54px)/1.18 "Nanum Myeongjo","AppleMyungjo"
 .law ol{margin:0 0 10px;padding-left:1.7em}
 .law ol li{margin:0 0 5px}
 .add{margin:18px 0 0}
-.letter .big{margin:18px 0 30px;font-size:44px;letter-spacing:.1em}
+.letter .org.big{font-size:clamp(26px,7.4vw,38px);letter-spacing:.06em}
+.letter .cap .org{min-width:3.7em}
+.letter .to>div{align-items:baseline}
+.letter .to>div:last-child dt{font-weight:400}
 .letter .to dd{font-size:24px;font-weight:800}
-.letter p{font-size:19px}
+.letter p{font-size:18px}
 .tv{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(28px,env(safe-area-inset-top)) 24px 24px;border:0;background:var(--cover2);color:#f3efe4;overflow:hidden}
 .tv[open]{display:flex;flex-direction:column;align-items:center;text-align:center}
 .tv::backdrop{background:var(--cover2)}

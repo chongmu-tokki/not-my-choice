@@ -1,5 +1,5 @@
 // 총무 대신 휴대폰이 사내 방송으로 발표한다. 소리는 voice.mjs가 낸다.
-import { where, won } from './notice.mjs';
+import { FREE, PRICE, where, won } from './notice.mjs';
 import { speaker, wait } from './voice.mjs';
 
 const TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
@@ -20,10 +20,13 @@ export function spokenTime(iso) {
   return s;
 }
 
+// 읽을 때는 괄호 속 지점 이름을 뺀다
+export const callName = (n) => n.it.name.replace(/\s*\([^)]*\)/g, '');
+
 // 방송 원고. show는 화면에 크게 뜨는 글, say는 읽는 말이다.
 export function script(n, team = '우리 팀') {
   if (n.empty) return [];
-  const name = n.it.name.replace(/\s*\([^)]*\)/g, ''), at = spokenTime(n.opt.when);
+  const name = callName(n), at = spokenTime(n.opt.when);
   const L = [{ show: '아, 아. 알려 드립니다.' }];
   L.push({ show: `${team} 회식 장소가 ${n.step ? '다시 ' : ''}정해졌습니다.` });
   if (at) L.push({ show: at });
@@ -32,7 +35,7 @@ export function script(n, team = '우리 팀') {
   if (n.fare) L.push({ show: `예산은 한 사람 ${won(n.cap)}원까지입니다. ${n.fare.short}.` });
   if (n.next) L.push(n.next.off ? { show: '다음 날은 쉬는 날이라 2차를 허가합니다. 가실 분만 가십시오.', say: '다음 날은 쉬는 날이라 이차를 허가합니다. 가실 분만 가십시오.' } : { show: '다음 날은 출근하는 날이라 2차는 없습니다.', say: '다음 날은 출근하는 날이라 이차는 없습니다.' });
   L.push({ show: '총무는 이 결정에 관여하지 않았습니다.' });
-  L.push({ show: '이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.' });
+  L.push({ show: PRICE[n.step] });
   L.push({ show: '이상입니다.' });
   if (n.none) L[L.findIndex((x) => /심사도/.test(x.show))] = { show: `모두 심사에서 탈락하여 가장 많이 나온 곳으로 정했습니다.` };
   return L;
@@ -53,7 +56,7 @@ export function play(lines, { onLine, onEnd }) {
 }
 
 // 세 번째로 이의를 신청한 분을 발표하는 원고
-export const letterScript = (who) => {
+export const letterScript = (who, n) => {
   const name = who || '세 번째 신청인';
-  return [{ show: '아, 아. 인사 발령을 알려 드립니다.' }, { show: name, say: `${name}. ${name} 님.`, big: true, sub: '다음 회식 총무' }, { show: '회식 장소에 세 번째로 이의를 신청하셨습니다.' }, { show: '규정 제6조에 따라 다음 회식 총무로 임명합니다.', say: '규정 제육조에 따라, 다음 회식 총무로 임명합니다.' }, { show: '축하드립니다. 박수.' }, { show: '이상입니다.' }];
+  return [{ show: '아, 아. 인사 발령을 알려 드립니다.' }, { show: name, say: `${name}. ${name} 님.`, big: true, sub: '다음 회식 총무' }, { show: '회식 장소에 세 번째로 이의를 신청하셨습니다.' }, { show: '규정 제6조에 따라 다음 회식 총무로 임명합니다.', say: '규정 제육조에 따라, 다음 회식 총무로 임명합니다.' }, { show: `이번 회식은 ${callName(n)}에서 그대로 합니다.` }, { show: FREE }, { show: '축하드립니다. 박수.' }, { show: '이상입니다.' }];
 };

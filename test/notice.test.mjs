@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, chatText, dateLine, decide, eun, howHtml, iga, letterHtml, letterText, noticeHtml, ro, where, won } from '../src/notice.mjs';
+import { boss, candidates, chatText, dateLine, decide, eun, handUrl, howHtml, iga, letterHtml, letterText, nextUp, noticeHtml, placeUrl, PRICE, ro, where, won } from '../src/notice.mjs';
 import { fare } from '../src/fare.mjs';
 import { digest, linesAbout } from '../src/digest.mjs';
 import { regionData, nationalNames } from '../src/region.mjs';
@@ -46,7 +46,7 @@ test('음식을 고르면 그 질문만 본다', () => {
 });
 test('같은 부탁은 한 번만 한다', () => {
   const r = structuredClone(region); r.qs = r.qs.slice(0, 1); r.qs[0].list = r.qs[0].list.slice(0, 1); r.qs[0].list[0].also = ['date', 'dining-best-date-dining', 'dining-best-general-2'];
-  const { notes } = decide(r, {}); assert.equal(notes.filter((n) => n.includes('마주 앉는')).length, 1); assert.ok(notes.some((n) => n.includes('기다리는 시간')));
+  const { notes } = decide(r, {}); assert.equal(notes.filter((n) => n.text.includes('마주 앉는')).length, 1); assert.ok(notes.some((n) => n.text.includes('기다리는 시간') && n.href.endsWith('/q/dining-best-general-2')));
 });
 test('심사 경과에 이름, 사유, 답변 수가 남는다', () => {
   const n = decide(region, EVE);
@@ -69,7 +69,7 @@ test('이의 신청은 두 번까지, 같은 식당이 다시 나오지 않는�
 test('지난번에 간 곳은 심사 경과에 꼭 적힌다', () => {
   const r = structuredClone(region); r.qs.push({ ...structuredClone(r.qs[0]), kind: 'western', list: ['가', '나', '다', '라'].map((x, i) => ({ id: x, name: `줄 서는 집 ${x}`, hits: 24, rank: 1 + i, voters: 6, words: { wait: 3 } })) });
   const first = decide(r, EVE), n = decide(r, { ...EVE, skip: [first.tag] });
-  assert.notEqual(n.it.name, first.it.name); assert.ok(noticeHtml(n, W).includes('회식 대장에 적힌 지난번 장소'));
+  assert.notEqual(n.it.name, first.it.name); assert.ok(noticeHtml(n, W).includes('지난번 회식에 나온 곳'));
 });
 test('새 주가 되어도 이미 통지한 곳은 바뀌지 않는다', () => {
   const t = tag('표본 식당'), old = decide(region, { ...EVE, pin: t, week: '2026-12-20' }), same = decide(region, { ...EVE, pin: t, week: W });
@@ -78,7 +78,7 @@ test('새 주가 되어도 이미 통지한 곳은 바뀌지 않는다', () => {
 });
 test('지난주와 결정이 달라지면 적는다', () => {
   const r = structuredClone(region), qs = structuredClone(region.qs); qs[0].list = [{ id: 'x', name: '작년집', hits: 24, rank: 1, voters: 6 }]; r.prev = { week: '2026-12-20', qs };
-  const n = decide(r, EVE); assert.deepEqual(n.moved, { name: '작년집', week: '2026-12-20' }); assert.match(n.notes[0], /^12월 20일 주 자료로는 작년집이었습니다/);
+  const n = decide(r, EVE); assert.deepEqual(n.moved, { id: 'x', name: '작년집', week: '2026-12-20' }); assert.match(n.notes[0].text, /^12월 20일 주 자료로는 작년집이었습니다/); assert.equal(n.notes[0].href, placeUrl('x'));
   assert.equal(decide({ ...region, prev: { week: '2026-12-20', qs: region.qs } }, EVE).moved, null);
   assert.equal(decide(r, { ...EVE, cut: [n.tag] }).moved, null, '이의 신청으로 바뀐 것은 세지 않는다');
 });
@@ -96,7 +96,7 @@ test('통지서에 출처와 측정 주가 있고 태그가 새지 않는다', (
   const bad = structuredClone(region); bad.qs[0].list[0] = { id: 'x', name: '<img src=x onerror=1>', hits: 24, rank: 1, voters: 6 };
   const html = noticeHtml(decide(bad, { ...EVE, cap: 40000, cut: ['zzzzz'], used: ['far'], by: ['<b>나</b>'] }), W);
   assert.ok(!/<img|<b>나/.test(html)); assert.ok(html.includes('&lt;img')); assert.ok(html.includes('출처: <a href="https://www.genrank.com"')); assert.ok(html.includes('측정 12월 27일 주')); assert.ok(html.includes('모두 320,000원'));
-  assert.ok(!letterHtml('<i>나</i>', bad).includes('<i>나'));
+  const fired = decide(bad, { ...EVE, cap: 40000, cut: ['zzzzz', 'yyyyy'], used: ['far', 'far', 'far'], by: ['', '', '<u>나</u>'] }); assert.ok(!/<img|<u>나/.test(letterHtml(fired)) && letterHtml(fired).includes('&lt;u&gt;나'));
 });
 test('예산은 그 시도의 외식비와 견준다', () => {
   const say = (sido, cap, kind) => fare(sido, cap, kind)?.says;
@@ -118,7 +118,28 @@ test('단톡방 글', () => {
   const t = chatText(decide(region, EVE), W, 'https://x/');
   assert.ok(t.includes('제가 고른 거 아닙니다.')); assert.ok(t.includes('2차(가실 분만): 견본커피')); assert.ok(t.includes('GenRank.com')); assert.ok(t.endsWith('https://x/'));
   assert.ok(chatText(decide(region, { ...EVE, when: '2027-01-06T19:00' }), W, '').includes('2차: 없음 (다음 날 출근)'));
-  assert.match(letterText('양 주임', 'https://x/'), /성명: 양 주임\n.*다음 회식 총무로 임명합니다/);
+  for (const step of [0, 1, 2]) assert.ok(chatText(decide(region, { ...EVE, cut: ['zzzzz', 'yyyyy'].slice(0, step) }), W, '').includes(PRICE[step]), '이의가 몇 번 남았는지 단톡방 글만 보고도 안다');
+});
+test('자료를 적은 곳마다 그 자료가 나온 GenRank.com 페이지가 걸려 있다', () => {
+  const n = decide(region, EVE), h = noticeHtml(n, W), [front, annex] = h.split('<details'), web = 'https://www.genrank.com/ko-kr';
+  assert.ok(front.includes(`GenRank.com에서 보기: <a href="${placeUrl(n.it.id)}"`) && front.includes(`${web}/q/${n.q.slug}`) && front.includes(`${web}/c/places-dining-${n.q.kind}/r/${region.slug}`), '정한 곳에는 식당, 질문, 그 동네의 음식 페이지를 모두 건다');
+  for (const r of n.log) assert.ok(annex.includes(`href="${placeUrl(r.id)}" rel="noopener">${r.name}</a>`) && annex.includes(`${web}/q/${r.slug}`), r.name);
+  for (const c of candidates(region).slice(0, 3)) assert.ok(howHtml(region).includes(`href="${placeUrl(c.id)}"`), c.name);
+  assert.equal(placeUrl('중화객잔수-강남점-seoul-gangnam'), `${web}/e/${encodeURIComponent('중화객잔수-강남점-seoul-gangnam')}`);
+});
+test('세 번째 이의로는 장소가 아니라 총무가 바뀐다', () => {
+  const first = decide(region, EVE), second = decide(region, { ...EVE, cut: [first.tag], used: ['far'], by: ['양 주임'] });
+  const cut = [first.tag, second.tag], third = decide(region, { ...EVE, cut, used: ['far', 'full'], by: ['양 주임', ''] }), fired = decide(region, { ...EVE, cut, used: ['far', 'full', 'again'], by: ['양 주임', '', '말 대리'] });
+  assert.equal(fired.it.name, third.it.name, '이번 장소는 그대로다'); assert.equal(boss(fired), '말 대리'); assert.equal(boss(decide(region, EVE)), '세 번째 신청인');
+  assert.ok(noticeHtml(first, W).includes('<em>다음<br>총무</em>') && noticeHtml(second, W).includes('<b>양 주임</b>'), '이름이 이의 신청란에 차례로 적힌다');
+  const text = letterText(fired, 'https://x/'), html = letterHtml(fired, { base: '/b/' });
+  assert.ok(text.includes('다음 총무: 말 대리') && text.includes(`이번 장소: ${fired.it.name}.`) && text.endsWith('https://x/')); assert.ok(html.includes('총무 인수인계서') && html.includes('“저는 아무거나요”라는 답 7개') && html.includes('양 주임') && !html.includes('다음<br>총무'));
+});
+test('인수인계서는 다음 심사 차례와 첫 통지서를 넘긴다', () => {
+  const first = decide(region, EVE), n = decide(region, { ...EVE, cut: [first.tag], used: ['far', 'far', 'far'] }), next = nextUp(n), gone = [n.tag, first.tag];
+  assert.ok(next.length && next.every((it) => !gone.includes(tag(it.name))), '이번에 가는 곳과 이의가 나온 곳은 빠진다');
+  const url = new URL(handUrl(n, '/b/'), 'https://x'); assert.equal(url.pathname, '/b/r/seoul-gangnam/'); assert.deepEqual(url.searchParams.get('x').split('.'), gone); assert.equal(url.searchParams.get('n'), '8');
+  assert.equal(decide(region, { ...EVE, skip: gone }).it.name, next[0].name, '새 총무의 첫 통지서가 인수인계서에 적힌 차례대로 나온다');
 });
 test('자료가 빈 동네', () => { const n = decide({ ...region, qs: [] }, {}); assert.ok(n.empty); assert.ok(noticeHtml(n, W).includes('통지할 곳이 없습니다')); assert.equal(chatText(n, W, ''), ''); });
 test('아래 설명은 고른 동네와 음식을 따라간다', () => {

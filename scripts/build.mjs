@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { head, META } from '../src/head.mjs';
 import { feed, feedHtml } from '../src/calendar.mjs';
-import { alsoHtml, decide, esc, howHtml, kindOptions, KINDS, lastWeek, noticeHtml, REASONS, SEAL, weekLabel } from '../src/notice.mjs';
+import { alsoHtml, decide, esc, howHtml, kindOptions, KINDS, kindUrl, lastWeek, noticeHtml, PRICE, REASONS, SEAL, weekLabel } from '../src/notice.mjs';
 import { phoneHtml } from '../src/phone.mjs';
 import { SIDO } from '../src/region.mjs';
 import { doorsSvg, headline, reportHtml, survey } from '../src/report.mjs';
@@ -48,7 +48,7 @@ const found = survey(regions.filter((r) => ready.has(r.slug)));
 const top = (m, week, q) => head(m, { site: SITE, base: BASE, v: V, week, q });
 const foot = `<p class="src">자료 출처: <a href="https://www.genrank.com" rel="noopener">GenRank.com</a> · 만든 곳: <a href="https://www.instagram.com/chongmu_tokki/" rel="noopener">총무토끼</a> · <a href="https://github.com/chongmu-tokki/not-my-choice" rel="noopener">코드</a></p>`;
 // 첫 화면에 붙는 조사 결과 한 장. 식당마다 문 하나이고, 답변에 ‘룸’이 적힌 곳만 열려 있다
-const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}</p>${found.best ? `<div class="mini"><figure>${doorsSvg(found.best, 'a')}<figcaption>“맛집” <b>룸 ${found.best.count('room')[0]}곳</b></figcaption></figure><figure>${doorsSvg(found.best, 'b')}<figcaption>“${KINDS[found.best.kind]} 맛집” <b>룸 ${found.best.count('room')[1]}곳</b></figcaption></figure></div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
+const teaser = `<aside class="teaser"><h2>이번 주 조사 결과</h2><p>${esc(headline(found))}</p>${found.best ? `<div class="mini"><figure>${doorsSvg(found.best, 'a')}<figcaption>“맛집” <b>룸 ${found.best.count('room')[0]}곳</b> <a href="${kindUrl('any')}" rel="noopener">GenRank.com에서 보기</a></figcaption></figure><figure>${doorsSvg(found.best, 'b')}<figcaption>“${KINDS[found.best.kind]} 맛집” <b>룸 ${found.best.count('room')[1]}곳</b> <a href="${kindUrl(found.best.kind)}" rel="noopener">GenRank.com에서 보기</a></figcaption></figure></div>` : ''}${found.moved.length ? `<p>한 주 사이에 회식 장소가 바뀐 동네는 ${found.seen}곳 가운데 ${found.moved.length}곳입니다.</p>` : ''}<p><a href="${BASE}report/">조사 보고서 보기</a></p></aside>`;
 const HANDSET = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.5 0 1 .4 1 1V20c0 .6-.5 1-1 1A17 17 0 0 1 3 4c0-.6.5-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.4 0 .8-.2 1z"/></svg>';
 const SPEAKER = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l6 5V4L7 9H3zm13.2-1.6 1.3-1.5a8 8 0 0 1 0 12.2l-1.3-1.5a6 6 0 0 0 0-9.2zm-2 2.4a3 3 0 0 1 0 4.4z"/></svg>';
 
@@ -59,7 +59,7 @@ function page(m, n, kind = '') {
   return `${top(m, region.week, n.q)}
 <body><main class="board"><div class="two"><div class="left"><p class="memo">회식 장소, 알아서 잡아 봐~ (팀장)</p>
 <div class="top"><h1>제가 고른 거<br>아닙니다</h1><img class="rabbit" src="${BASE}assets/rabbit.webp" alt="정색한 총무 토끼" width="300" height="496"></div>
-<p class="lead">동네만 고르면 회식 장소 통지서가 나옵니다.<br>세 번째로 불만을 말하면 다음 총무입니다.</p>
+<p class="lead">회식 장소 불만은 두 번까지 무료입니다.<br><b>세 번째로 말하는 분이 다음 총무입니다.</b><br>동네만 고르면 통지서가 나옵니다.</p>
 <form class="ask" id="ask" onsubmit="return false"><select id="r" aria-label="동네">${options(region.slug)}</select>에서 <input id="n" type="number" inputmode="numeric" min="2" max="99" value="8" aria-label="사람 수">명이 <select id="k" aria-label="음식">${kindOptions(region, kind)}</select> 먹습니다.<br><input id="d" type="datetime-local" aria-label="날짜와 시각">, <span class="nb">한 사람 <input id="cap" type="text" inputmode="numeric" autocomplete="off" value="30,000" aria-label="한 사람 예산">원까지.</span></form>
 <p class="fresh" id="fresh" role="status"></p></div>
 <div class="right"><div id="doc">${noticeHtml(n, region.week, { base: BASE })}</div>
@@ -67,7 +67,7 @@ function page(m, n, kind = '') {
 <div class="do"><button id="air" class="plain" type="button">${SPEAKER}사내 방송</button><button id="copy" class="plain" type="button">글 복사</button><button id="save" class="plain" type="button">그림 저장</button><button id="cal" class="plain" type="button">일정</button><a id="map" class="plain" href="${mapUrl(n)}" target="_blank" rel="noopener">지도</a></div>
 <p class="also" id="also">${alsoHtml(region, kind, BASE)}</p>
 <p class="also" id="weekly">${feedHtml(region, SITE)}</p>
-<section class="slip" id="slip"><h2>이의 신청서</h2><p>두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.</p><label class="who">신청인 <input id="who" type="text" maxlength="10" autocomplete="off" placeholder="예: 양 주임"></label><div class="why">${Object.entries(REASONS).map(([k, v]) => `<button type="button" data-why="${k}">${v.label}</button>`).join('')}</div><output id="out" aria-live="polite"></output><button type="button" class="undo" id="undo" hidden>처음 통지서로 돌아가기</button></section>
+<section class="slip" id="slip" data-step="0"><div class="blank" aria-hidden="true"><b>임 명 장</b><span>성명 <i></i></span><span>직책 다음 회식 총무</span></div><div class="form"><h2>이의 신청서</h2><p id="price">${PRICE[0]}</p><label class="who">신청인 <input id="who" type="text" maxlength="10" autocomplete="off" placeholder="예: 양 주임"></label><div class="why">${Object.entries(REASONS).map(([k, v]) => `<button type="button" data-why="${k}">${v.label}</button>`).join('')}</div><output id="out" aria-live="polite"></output><button type="button" class="undo" id="undo" hidden>처음 통지서로 돌아가기</button></div></section>
 <section class="ledger" id="book" hidden><h2>회식 대장</h2><p>이 기기에만 적어 둡니다. 지난번에 간 곳은 다음 심사에서 뺍니다.</p><ul id="rows"></ul></section></div></div>
 ${teaser}
 <section class="how"><h2>어떻게 정했나</h2><div id="how">${howHtml(region, kind, BASE)}</div><p>먹고 나서 나눌 때는 <a href="https://claude.ai/artifact/ArnASVpQzaNGDXWjbkE2de#dinner" rel="noopener">총무토끼 회식비 정산기</a>가 한 사람 금액을 계산합니다.</p></section>

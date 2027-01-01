@@ -1,7 +1,7 @@
-import { alsoHtml, chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, REASONS, weekLabel } from './notice.mjs';
+import { alsoHtml, boss, chatText, dateLine, decide, howHtml, kindOptions, letterHtml, letterText, MAX_APPEAL, noticeHtml, PRICE, REASONS, weekLabel } from './notice.mjs';
 import { letterScript, play, script } from './broadcast.mjs';
 import { feedHtml, ics } from './calendar.mjs';
-import { paintLetter, paintNotice } from './paint.mjs';
+import { paintLetter, paintNotice, picture } from './paint.mjs';
 import { ringUp } from './phone.mjs';
 import * as ledger from './ledger.mjs';
 import { behind, brokenHtml, LATE, late, NO_COPY, PATIENCE, waitingHtml } from './trouble.mjs';
@@ -20,8 +20,10 @@ function restore() {
   if (query.has('n')) $('n').value = Math.min(99, Math.max(2, +query.get('n') || 8));
   if (query.has('c')) $('cap').value = comma(query.get('c'));
   $('d').value = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(query.get('d') || '') ? query.get('d') : tomorrowSeven();
+  if (query.has('x')) st.skip = list('x').slice(0, MAX_APPEAL + 1); // 인수인계서로 받은 첫 통지서에는 지난번에 나온 곳만 실려 온다
   if (!query.has('w')) return;
-  Object.assign(st, { week: query.get('w'), pin: query.get('p') || '', cut: list('z').slice(0, MAX_APPEAL), used: list('o').filter((k) => REASONS[k]?.ok).slice(0, MAX_APPEAL + 1), by: (query.get('b') || '').split('.').map(clean), skip: list('x').slice(0, 1) });
+  Object.assign(st, { week: query.get('w'), pin: query.get('p') || '', cut: list('z').slice(0, MAX_APPEAL), used: list('o').filter((k) => REASONS[k]?.ok).slice(0, MAX_APPEAL + 1), by: (query.get('b') || '').split('.').map(clean) });
+  st.skip ||= []; // 받은 통지서에는 내 대장을 섞지 않는다
 }
 // 예산은 30,000처럼 쉼표를 찍어 보여 주고, 셀 때는 뺀다
 const digits = (v) => +String(v).replace(/\D/g, '').slice(0, 7) || 0;
@@ -54,7 +56,7 @@ function draw(stamp) {
   const region = cache.get(st.r);
   now = decide(region, options());
   const letter = fired() && !now.empty;
-  $('doc').innerHTML = letter ? letterHtml(st.by[MAX_APPEAL], region, { base: boot.base }) : noticeHtml(now, now.kept ? st.week : region.week, { base: boot.base });
+  $('doc').innerHTML = letter ? letterHtml(now, { base: boot.base }) : noticeHtml(now, now.kept ? st.week : region.week, { base: boot.base });
   $('doc').className = stamp && !now.empty ? 'stamp' : '';
   $('how').innerHTML = howHtml(region, $('k').value, boot.base);
   $('also').innerHTML = alsoHtml(region, $('k').value, boot.base);
@@ -63,8 +65,10 @@ function draw(stamp) {
   for (const b of ['ring', 'air', 'send', 'copy', 'save']) $(b).disabled = now.empty;
   $('cal').hidden = $('map').hidden = now.empty || letter;
   $('cal').disabled = !$('d').value;
-  $('slip').classList.toggle('over', letter); $('undo').hidden = !st.used.length;
-  $('now').textContent = now.empty ? '' : letter ? `다음 총무는 ${st.by[MAX_APPEAL] || '세 번째 신청인'} 님입니다` : `결정: ${now.it.name}`;
+  $('slip').classList.toggle('over', letter); $('slip').dataset.step = Math.min(st.used.length, MAX_APPEAL); $('undo').hidden = !st.used.length;
+  $('price').textContent = PRICE[now.step || 0];
+  if (letter && !$('out').textContent) $('out').textContent = `${boss(now)} 님을 다음 총무로 임명했습니다.`; // 주소로 받은 임명장
+  $('now').textContent = now.empty ? '' : letter ? `다음 총무는 ${boss(now)} 님입니다` : `결정: ${now.it.name}`;
   $('fresh').textContent = stale(region);
   drawLedger();
 }
@@ -112,7 +116,7 @@ function appeal(key, who = '') {
     st.skip = skip(); st.cut.push(now.tag);
     $('out').textContent = `받아들입니다. 사유: ${v.why}. 재결정 통지서(${st.cut.length + 1}차)로 바꿨습니다. 단톡방에 다시 보내십시오.`;
   } else {
-    while (st.used.length <= MAX_APPEAL) { st.used.unshift(st.used[0]); st.by.unshift(''); } // 고를 곳이 먼저 떨어져도 임명장으로 간다
+    while (st.used.length <= MAX_APPEAL) { st.used.splice(-1, 0, st.used[0]); st.by.splice(-1, 0, ''); } // 고를 곳이 먼저 떨어져도 임명장으로 간다
     $('out').textContent = `${who || '세 번째 신청인'} 님을 다음 총무로 임명합니다. 축하드립니다.`;
   }
   draw(true); return fired() ? 'fired' : 'moved';
@@ -121,7 +125,7 @@ document.querySelectorAll('[data-why]').forEach((b) => b.addEventListener('click
 $('undo').addEventListener('click', () => { forget(); $('out').textContent = ''; draw(true); show($('doc')); });
 
 // 전달하기. 전달한 통지서만 회식 대장에 적는다.
-const message = () => (fired() ? letterText(st.by[MAX_APPEAL], link()) : chatText(now, now.kept ? st.week : now.region.week, link()));
+const message = () => (fired() ? letterText(now, link()) : chatText(now, now.kept ? st.week : now.region.week, link()));
 function record() { if (!fired() && !now.empty && $('d').value) { ledger.add({ d: $('d').value, t: now.tag, name: now.it.name, place: now.region.name, u: link().slice(boot.site.length) }); drawLedger(); } }
 async function copy() {
   const text = message();
@@ -138,8 +142,7 @@ $('send').addEventListener('click', async () => {
 });
 const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 $('save').addEventListener('click', async () => {
-  await document.fonts.ready;
-  const c = fired() ? paintLetter(st.by[MAX_APPEAL], now.region) : paintNotice(now, now.kept ? st.week : now.region.week);
+  const c = await picture(() => (fired() ? paintLetter(now) : paintNotice(now, now.kept ? st.week : now.region.week)));
   const blob = await new Promise((r) => c.toBlob(r, 'image/png')), name = `${fired() ? '총무임명장' : '회식장소결정통지'}_${now.region.name}.png`;
   const file = new File([blob], name, { type: 'image/png' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* 창을 닫았다 */ } } else download(blob, name);
@@ -150,7 +153,7 @@ $('cal').addEventListener('click', () => { const s = ics(now, link()); if (s) { 
 // 사내 방송
 let stop = null;
 function air() {
-  const lines = fired() ? letterScript(st.by[MAX_APPEAL]) : script(now), tv = $('tv');
+  const lines = fired() ? letterScript(boss(now), now) : script(now), tv = $('tv');
   if (!lines.length) return;
   tv.classList.remove('done'); if (!tv.open) tv.showModal();
   $('stop').textContent = '방송 멈추기'; $('replay').hidden = true;
@@ -174,7 +177,7 @@ function drawLedger() {
 }
 
 // 위원회 전화. 통화가 끝나면 종이에도 같은 결정이 남는다
-$('ring').addEventListener('click', () => ringUp({ notice: () => now, boss: () => (fired() ? st.by[MAX_APPEAL] || '세 번째 신청인' : ''), appeal, told: record, over: (sec) => { show($('doc')); if (sec) say(`통화 ${Math.floor(sec / 60) ? `${Math.floor(sec / 60)}분 ` : ''}${sec % 60}초. ${fired() ? '임명장이 나왔습니다.' : '전화로 통지했습니다.'}`); } }));
+$('ring').addEventListener('click', () => ringUp({ notice: () => now, boss: () => (fired() ? boss(now) : ''), appeal, told: record, over: (sec) => { show($('doc')); if (sec) say(`통화 ${Math.floor(sec / 60) ? `${Math.floor(sec / 60)}분 ` : ''}${sec % 60}초. ${fired() ? '임명장과 인수인계서가 나왔습니다.' : '전화로 통지했습니다.'}`); } }));
 
 restore(); draw(false);
 const last = location.pathname === boot.base && !location.search && ledger.recall();

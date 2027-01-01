@@ -1,12 +1,11 @@
 // 위원회가 총무의 휴대폰으로 전화를 건다. 팀장님은 스피커폰으로 듣고, 불만은 번호로 받는다.
 // 앞쪽은 통화 원고(글만 만들어서 test/phone.test.mjs가 확인한다), 뒤쪽은 화면과 소리다.
-import { native, spokenTime } from './broadcast.mjs';
-import { REASONS, where } from './notice.mjs';
+import { callName, native, spokenTime } from './broadcast.mjs';
+import { PRICE, REASONS, where } from './notice.mjs';
 import { speaker, wait } from './voice.mjs';
 
 // 번호와 이의 신청 사유. 나머지 번호는 없는 번호다.
 export const KEYS = { 1: 'again', 2: 'far', 3: 'full', 4: 'just', 0: 'you' };
-const callName = (n) => n.it.name.replace(/\s*\([^)]*\)/g, '');
 const place = (n, lead) => [{ show: lead }, { show: callName(n), say: `${callName(n)}. ${callName(n)}입니다.`, big: true, sub: where(n.region) }];
 
 // 받으면 처음 나오는 말
@@ -22,7 +21,7 @@ export function menu(n) {
     { show: '이의가 있으시면 번호를 눌러 주십시오.' },
     { show: '지난번에 갔으면 1번, 너무 멀면 2번, 예약이 안 되면 3번.', say: '지난번에 갔으면, 일 번. 너무 멀면, 이 번. 예약이 안 되면, 삼 번.' },
     { show: '그냥 별로면 4번, 총무와 통화하시려면 0번.', say: '그냥 별로면, 사 번. 총무와 통화하시려면, 영 번.' },
-    { show: ['이의는 두 번까지 받습니다. 세 번째로 누르신 분은 다음 총무가 됩니다.', '이의는 한 번 더 받습니다. 그다음에 누르신 분은 다음 총무가 됩니다.'][n.step] || '지금부터 이의 번호를 누르신 분은 다음 총무가 됩니다.' },
+    { show: PRICE[n.step].replace('신청하', '누르') },
     { show: '이의가 없으시면 끊으셔도 됩니다.' }
   ];
 }

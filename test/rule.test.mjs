@@ -50,7 +50,7 @@ test('방송 원고는 읽는 말로 옮긴다', () => {
   const L = script(decide(R, EVE)), big = L.find((l) => l.big);
   assert.equal(big.show, '가나 식당', '괄호는 읽지 않는다'); assert.ok(L.some((l) => l.say?.includes('스물네 개 가운데 열네 개'))); assert.ok(L.some((l) => l.show.includes('2차를 허가합니다')));
   assert.ok(script(decide(region('x', [q('any', [it('가', 5, { wait: 1 })])]), EVE)).some((l) => l.show.includes('모두 심사에서 탈락')), '모두 탈락했으면 통과했다고 하지 않는다');
-  assert.deepEqual(script(decide(region('x', []), EVE)), []); assert.ok(letterScript('양 주임').some((l) => l.big && l.show === '양 주임'));
+  assert.deepEqual(script(decide(region('x', []), EVE)), []); const fired = letterScript('양 주임', decide(R, EVE)); assert.ok(fired.some((l) => l.big && l.show === '양 주임') && fired.some((l) => l.show === '이번 회식은 가나 식당에서 그대로 합니다.'));
 });
 test('일정 파일은 한국 시각을 세계시로 적고 줄이 길지 않다', () => {
   const s = ics(decide(R, EVE), 'https://example.test/r/x/?n=8', new Date('2026-12-30T00:00:00Z'));

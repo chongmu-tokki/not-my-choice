@@ -1,5 +1,5 @@
 // 통지서를 휴대폰 일정으로 옮기는 .ics 파일
-import { weekLabel, where } from './notice.mjs';
+import { PRICE, weekLabel, where } from './notice.mjs';
 
 const two = (v) => String(v).padStart(2, '0');
 const stamp = (d) => `${d.getUTCFullYear()}${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}T${two(d.getUTCHours())}${two(d.getUTCMinutes())}00Z`;
@@ -28,7 +28,7 @@ export function feed(region, seen, site, now = new Date()) {
   for (const { week, n } of seen) {
     const day = (k) => allDay(new Date(Date.parse(`${week}T00:00:00Z`) + k * 864e5)); // 측정은 일요일에 하고 통지서는 월요일 아침에 나온다
     L.push('BEGIN:VEVENT', `UID:${week}-${region.slug}@not-my-choice`, `DTSTAMP:${stamp(now)}`, `DTSTART;VALUE=DATE:${day(1)}`, `DTEND;VALUE=DATE:${day(2)}`, 'TRANSP:TRANSPARENT',
-      `SUMMARY:${text(`이번 주 ${region.name} 회식 장소: ${n.it.name}`)}`, `DESCRIPTION:${text(`AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 곳입니다 (GenRank.com, ${weekLabel(week)}).${n.moved ? ` 지난주에는 ${n.moved.name}.` : ''}\n제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다.\n${url}`)}`, `URL:${url}`, 'END:VEVENT');
+      `SUMMARY:${text(`이번 주 ${region.name} 회식 장소: ${n.it.name}`)}`, `DESCRIPTION:${text(`AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 곳입니다 (GenRank.com, ${weekLabel(week)}).${n.moved ? ` 지난주에는 ${n.moved.name}.` : ''}\n제가 고른 거 아닙니다. ${PRICE[0]}\n${url}`)}`, `URL:${url}`, 'END:VEVENT');
   }
   return [...L, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }

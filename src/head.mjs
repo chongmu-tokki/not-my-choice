@@ -1,12 +1,12 @@
 // 페이지마다 제목, 설명, 공유 그림, 정식 주소를 따로 단다. 모든 페이지의 <head>가 여기서 나온다.
-import { esc, eun, iga, KINDS, questionUrl, ro, weekLabel } from './notice.mjs';
+import { esc, eun, iga, KINDS, PRICE, questionUrl, ro, weekLabel } from './notice.mjs';
 
 const MINE = '제가 고른 거 아닙니다';
-const APPEAL = '제가 고른 거 아닙니다. 이의 신청은 두 번까지 받습니다. 세 번째로 신청하신 분은 다음 총무가 됩니다.';
+const APPEAL = `제가 고른 거 아닙니다. ${PRICE[0]}`;
 
 // 어느 주소에 어떤 제목과 설명을 다는가. n은 그 페이지에 처음 떠 있는 통지서다.
 export const META = {
-  home: (n) => ({ path: '/', og: 'home', title: `${MINE}: 아무도 고르지 않은 회식 장소 결정 통지서`, desc: '회식 장소를 고르는 곳이 아니라 아무도 고르지 않은 것으로 만드는 곳입니다. 동네만 고르면 AI 답변을 규정대로 심사해 통지서를 쓰고, 팀장님 앞에서 전화로 통보합니다. 세 번째로 이의를 신청한 사람은 다음 총무가 됩니다. 출처 GenRank.com.', share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
+  home: (n) => ({ path: '/', og: 'home', title: `${MINE}: 불만 세 번이면 총무가 바뀌는 회식 통지서`, desc: '회식 장소 불만은 두 번까지 무료입니다. 세 번째로 말한 사람은 다음 총무가 되어 임명장과 인수인계서를 받습니다. 동네만 고르면 AI 답변을 규정대로 심사해, 아무도 고르지 않은 회식 장소 통지서를 쓰고 전화로 통보합니다. 출처 GenRank.com.', share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
   // /r/{동네}/
   region: (n) => ({ path: `/r/${n.region.slug}/`, og: n.region.slug, title: `${n.region.name} 회식 장소: ${eun(n.it.name)} ${MINE}`, desc: `${n.region.name} 회식 장소 결정 통지서. AI 답변 ${n.q.asked}개 가운데 ${n.it.hits}개에 나온 ${iga(n.it.name)} 뽑혔습니다. 측정 ${weekLabel(n.region.week)}, 출처 GenRank.com.`, share: `${n.region.name} 회식 장소 결정 통지서`, ogDesc: APPEAL }),
   // /r/{동네}/{korean|chinese|japanese|western}/

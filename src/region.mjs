@@ -37,7 +37,7 @@ export function regionData(region, sido, results, national = new Map()) {
     const [leaf, , topic] = r.question.slug.split('--');
     if (LEAVES[leaf] === 'any' && !topic) name = called(d.text) || '';
     if (topic === 'date-dining') date = digest(r, { keep: 99 });
-    else if (leaf === CAFE) cafe = { slug: d.slug, text: d.text, asked: d.asked, list: d.list.slice(0, 1).map(({ name, hits }) => ({ name, hits })) };
+    else if (leaf === CAFE) cafe = { slug: d.slug, text: d.text, asked: d.asked, list: d.list.slice(0, 1).map(({ id, name, hits }) => ({ id, name, hits })) };
     else if (LEAVES[leaf] && d.list.length) qs.push({ ...d, kind: LEAVES[leaf] });
   }
   const dates = new Set((date?.list || []).map((e) => plain(e.name)));
